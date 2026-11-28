@@ -1,23 +1,26 @@
 # Deutsch täglich
 
-App web para aprender alemán (A1–B1) con un plan diario basado en los principios con más evidencia científica:
+App web para aprender alemán (A1–B1) con un plan diario basado en los principios con más evidencia científica.
 
-1. **Vocabulario con repetición espaciada y recuperación activa.** Usa el algoritmo FSRS-4.5, el mismo que integra Anki desde la versión 23.10. Primero reconoces la palabra (alemán → español). Al día siguiente la escribes en alemán, con su artículo. La app corrige artículo, erratas, mayúsculas y diéresis.
-2. **Mucho input a tu nivel.** Lecturas graduadas con audio frase a frase, glosario y preguntas, más recursos externos seleccionados por nivel y un temporizador.
-3. **Gramática explícita con producción.** 29 lecciones de A1 a B1 con 301 ejercicios en los que escribes la respuesta. Al terminar una lección, sus ejercicios pasan al repaso espaciado.
-4. **Hablar con corrección.** Tutor de conversación con IA que corrige cada frase (12 situaciones), corrección de textos, práctica de sombra con dictado y registro de clases.
+## Los cuatro bloques diarios
+
+1. **Vocabulario con repetición espaciada y recuperación activa.** Algoritmo FSRS-4.5 (el que integra Anki desde la versión 23.10). Primero reconoces la palabra; al día siguiente la escribes con su artículo. La app detecta artículo incorrecto, erratas, mayúsculas y diéresis y sugiere la nota. Botón «Ya la sé» para saltar lo conocido. Si se acumulan demasiados repasos, pausa las palabras nuevas ese día. Modo oído opcional (solo audio).
+2. **Escuchar y leer.** 24 lecturas graduadas (8 por nivel) con audio frase a frase y preguntas. Cualquier palabra se puede tocar para ver su significado (reconoce formas flexionadas: fährt → fahren, Häusern → Haus) y guardar la frase como tarjeta con hueco. Dictados. Recursos externos por nivel y temporizador.
+3. **Gramática.** 29 lecciones con 301 ejercicios de producción que pasan al repaso espaciado. Entrenadores rápidos de der/die/das, plurales y formas verbales.
+4. **Hablar.** Tutor de conversación con IA en 12 situaciones que corrige cada frase (y permite guardar las correcciones como tarjetas), corrección de textos, pronunciación con 11 contrastes de pares mínimos y prueba de oído, sombra con dictado y registro de clases.
 
 ## Contenido
 
-- 1.384 palabras (A1 560, A2 434, B1 390) con artículo, plural o formas verbales (presente, Präteritum, Perfekt), traducción y frase de ejemplo.
-- 29 lecciones de gramática con 301 ejercicios.
-- 9 lecturas graduadas (3 por nivel).
-- Recursos externos y bibliografía con DOI (sección «Método»).
+- 1.722 palabras (A1 560, A2 434, B1 728) con artículo, plural o formas verbales, traducción y ejemplo.
+- 29 lecciones y 301 ejercicios de gramática.
+- 24 lecturas graduadas.
+- 11 contrastes de pronunciación con 52 pares mínimos.
+- Bibliografía en la sección «Método».
 
 ## Uso
 
-- **En claude.ai:** como artefacto. Ahí funcionan el tutor con IA, la voz de Claude, el dictado y el guardado en tu cuenta (sincroniza entre dispositivos).
-- **En cualquier navegador:** abre `index.html` o publica la carpeta en GitHub Pages. El progreso se guarda en el navegador (exporta copias desde Ajustes). La voz usa la síntesis del sistema si tiene una voz alemana. El tutor con IA no está disponible fuera de Claude: la app te da un guion para usarlo en otro asistente.
+- **En claude.ai** (artefacto): tutor con IA, voz de Claude, dictado y progreso guardado en tu cuenta.
+- **En cualquier navegador**: abre `index.html` o publica la carpeta en GitHub Pages. El progreso se guarda en el navegador (exporta copias desde Ajustes). Sin tutor con IA.
 
 ## Estructura
 
@@ -27,10 +30,11 @@ css/app.css           estilos
 js/fsrs.js            algoritmo FSRS-4.5
 js/store.js           estado (localStorage + base de datos de claude.ai)
 js/speech.js          voz, dictado y llamadas al tutor
-js/deck.js            mazo y cola diaria
+js/deck.js            mazo, cola diaria y diccionario de formas
 js/app.js             navegación, Hoy, Progreso, Recursos, Método, Ajustes
-js/study.js           repaso y vocabulario
-js/lessons.js         gramática y lecturas
+js/study.js           repaso, vocabulario, frases guardadas
+js/lessons.js         gramática, lecturas y dictado
 js/speak.js           hablar
-js/data/              vocabulario, gramática, textos y recursos
+js/practice.js        pronunciación y entrenadores
+js/data/              vocabulario, gramática, textos, pronunciación y recursos
 ```

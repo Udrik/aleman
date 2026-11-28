@@ -144,7 +144,10 @@ hr{border:0;border-top:1.5px solid var(--line);margin:24px 0}
 .reader p{margin:0 0 14px}
 .sent{border-radius:4px;cursor:pointer;transition:background .2s}
 .sent.on{background:light-dark(#fff1a8,#4a3d00)}
-.w-g{border-bottom:2px dotted var(--der);cursor:help}
+.w-g{border-bottom:2px dotted var(--der);cursor:pointer}
+.wd{cursor:pointer;border-radius:3px}
+.wd:hover,.w-g:hover{background:var(--soft)}
+.msg.ai .wd:hover{background:var(--line)}
 .pop{position:fixed;z-index:60;max-width:300px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .pop a{color:var(--yellow)}
 .q{margin:14px 0}

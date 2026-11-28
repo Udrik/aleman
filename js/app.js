@@ -193,6 +193,7 @@
         <div class="min">${g.vocab}<small>min</small></div>
         <div><h3><span class="dot c-vocab"></span>Vocabulario con repetición espaciada ${cv.total === 0 && L.rev > 0 ? '<span class="done-mark">Hecho</span>' : ""}</h3>
           <div>${cv.review + cv.learning} repasos · ${cv.fresh} palabras nuevas <span class="muted">· estimación ${estVocab} min</span></div>
+          ${Deck.blocked() ? `<div class="warn" style="font-size:15px;margin-top:4px">Tienes más de ${Deck.backlogLimit()} repasos acumulados: hoy no hay palabras nuevas hasta ponerte al día. Así no se dispara la carga.</div>` : ""}
           <div class="acts"><button class="primary" data-go="repaso" ${cv.total ? "" : "disabled"}>${cv.total ? "Empezar repaso" : "Nada pendiente"}</button>${cv.total === 0 ? '<button data-more>Aprender 5 palabras más</button>' : ""}</div>
           <p class="why">Recuperar la palabra de memoria, justo antes de olvidarla, es lo que más fija (Karpicke y Roediger, 2008; Cepeda et al., 2006).</p>
         </div>
@@ -202,7 +203,7 @@
         <div><h3><span class="dot c-input"></span>Escuchar y leer ${blk("input") ? '<span class="done-mark">Hecho</span>' : ""}</h3>
           <div>Hoy: ${pick[1].startsWith("#") ? `<a href="${pick[1]}">${esc(pick[0])}</a>` : `<a href="${pick[1]}" target="_blank" rel="noopener">${esc(pick[0])}</a>`}</div>
           <div class="muted">Llevas ${fmtMin(L.input)} hoy.</div>
-          <div class="acts"><button class="primary" data-timer="input">${App.timer && App.timer.cat === "input" ? "Temporizador en marcha" : "Iniciar temporizador"}</button><button data-go="lectura">Lecturas con audio</button><button data-add="input">+ Añadir minutos</button></div>
+          <div class="acts"><button class="primary" data-timer="input">${App.timer && App.timer.cat === "input" ? "Temporizador en marcha" : "Iniciar temporizador"}</button><button data-go="lectura">Lecturas con audio</button><button data-dict>Dictado</button><button data-add="input">+ Añadir minutos</button></div>
           <p class="why">Material que entiendas casi entero: hace falta conocer en torno al 98 % de las palabras (Hu y Nation, 2000).</p>
         </div>
       </li>
@@ -218,7 +219,7 @@
         <div class="min">${g.speak}<small>min</small></div>
         <div><h3><span class="dot c-speak"></span>Hablar con corrección ${blk("speak") ? '<span class="done-mark">Hecho</span>' : ""}</h3>
           <div>${Speech.hasAI ? "Conversa con el tutor por escrito o con dictado: te corrige cada frase." : "Practica la sombra con audio o registra tu clase con un profesor."}</div>
-          <div class="acts"><button class="primary" data-go="hablar">${Speech.hasAI ? "Hablar con el tutor" : "Practicar"}</button><button data-add="speak">+ Registrar clase</button></div>
+          <div class="acts"><button class="primary" data-go="hablar">${Speech.hasAI ? "Hablar con el tutor" : "Practicar"}</button><button data-pron>Pronunciación</button><button data-add="speak">+ Registrar clase</button></div>
           <p class="why">La corrección de errores mejora la precisión de forma duradera (Li, 2010; Lyster y Saito, 2010).</p>
         </div>
       </li>
@@ -246,10 +247,11 @@
       App.startTimer(b.dataset.timer, pick[0]); render();
     });
     $$("[data-add]", main).forEach(b => b.onclick = () => askMinutes(b.dataset.add));
+    const dB = $("[data-dict]", main); if (dB) dB.onclick = () => { App.sub.text = "__dictado"; App.go("lectura"); };
+    const pB = $("[data-pron]", main); if (pB) pB.onclick = () => { App.sub.speakTab = "pron"; App.go("hablar"); };
     const more = $("[data-more]", main);
     if (more) more.onclick = () => {
-      const st = Store.state; if (st.newDay.date !== Deck.today()) st.newDay = { date: Deck.today(), count: 0 };
-      st.newDay.count = Math.max(0, st.newDay.count - 5); Store.touch("meta"); App.sub.reviewFilter = "vocab"; App.go("repaso");
+      Deck.moreNew(5); App.sub.reviewFilter = "vocab"; App.go("repaso");
     };
   };
 
@@ -293,6 +295,9 @@
       return { L, n: items.length, seen, mat };
     });
     const hours = totalMinutes() / 60;
+    const hard = Object.keys(s.cards).filter(id => !id.startsWith("g:") && s.cards[id][4] > 0).sort((a, b) => s.cards[b][4] - s.cards[a][4] || s.cards[a][1] - s.cards[b][1]).slice(0, 12).map(id => {
+      const it = Deck.item(Deck.keyFromId(id)); return it ? { de: App.deHtml(it.de) + (id.endsWith(":p") ? ' <span class="tag">escribir</span>' : ""), es: it.es, l: s.cards[id][4] } : null;
+    }).filter(Boolean);
     main.innerHTML = `
 <div class="view-head"><div><h1>Progreso</h1><p>Datos de tu propio uso. La retención real es el porcentaje de repasos que recordaste (objetivo: ${Math.round(s.settings.retention * 100)} %).</p></div></div>
 <div class="grid3">
@@ -316,6 +321,19 @@
   <div><h2>Vocabulario por nivel</h2><p class="muted">Vistas / maduras sobre el total del nivel.</p>
     ${lv.map(x => `<div class="hbar"><span>${x.L} · ${x.n}</span><span class="tr"><span class="c-speak" style="width:${x.mat / x.n * 100}%"></span><span class="c-input" style="width:${(x.seen - x.mat) / x.n * 100}%;opacity:.45"></span></span><b>${x.seen}</b></div>`).join("")}
     <p class="muted" style="font-size:14px">Tarjetas: ${young} jóvenes · ${mature} maduras · ${learning} aprendiendo.</p>
+  </div>
+</div>
+<hr>
+<div class="grid2">
+  <div><h2>Retención por tipo de tarjeta</h2><p class="muted">Últimos 30 días. Si una está muy por debajo del ${Math.round(s.settings.retention * 100)} %, dedica más atención a ese tipo.</p>
+    ${[["R", "Reconocer (alemán → español)"], ["P", "Escribir (español → alemán)"], ["G", "Gramática"]].map(([k, t]) => { let o = 0, n = 0; for (const d in s.log) if (new Date(d) >= cut) { o += s.log[d]["ok" + k] || 0; n += s.log[d]["tot" + k] || 0; } const pc = n ? Math.round(o / n * 100) : null; return `<div class="hbar" style="grid-template-columns:200px minmax(0,1fr) 64px"><span>${t}</span><span class="tr"><span class="c-speak" style="width:${pc || 0}%"></span></span><b>${pc == null ? "—" : pc + " %"}</b></div>`; }).join("")}
+    <h2 style="margin-top:22px">Otras prácticas</h2>
+    <p>Dictados: <b>${(s.dict && s.dict.done) || 0}</b> frases (${(s.dict && s.dict.ok) || 0} perfectas) · Sombra: <b>${(s.shadow && s.shadow.done) || 0}</b> frases · Lecturas: <b>${Object.keys(s.texts).length}/${(window.DATA_TEXTS || []).length}</b></p>
+    <p>${Object.keys(App.DRILLS || {}).map(k => { const r = (s.drills || {})[k]; return `${App.DRILLS[k].title}: <b>${r ? r.best + " %" : "—"}</b>`; }).join(" · ")}</p>
+    <p>Pronunciación: <b>${Object.keys(s.pron || {}).length}/${(window.DATA_PRON || []).length}</b> contrastes practicados${Object.keys(s.pron || {}).length ? " · " + (window.DATA_PRON || []).filter(c => s.pron[c.id] != null).map(c => `${esc(c.title)} <b>${s.pron[c.id]} %</b>`).join(" · ") : ""}</p>
+  </div>
+  <div><h2>Lo que más te cuesta</h2><p class="muted">Tarjetas que más has olvidado. Fíjate en el ejemplo y crea una frase propia con ellas.</p>
+    ${hard.length ? `<ul class="list">${hard.map(h => `<li style="padding:9px 0;display:flex;gap:10px;justify-content:space-between"><span><b>${h.de}</b> <span class="muted">— ${esc(h.es)}</span></span><span class="tag">${h.l} ${h.l === 1 ? "fallo" : "fallos"}</span></li>`).join("")}</ul>` : '<p class="muted">Aún no hay datos suficientes.</p>'}
   </div>
 </div>
 <hr>
@@ -397,6 +415,7 @@
     <div class="row" style="margin:8px 0 14px"><button class="small" id="sTest">Probar voz</button></div>
     <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sAuto" ${st.autoplay ? "checked" : ""} style="width:22px;height:22px"> Reproducir el audio automáticamente</label>
     <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sType" ${st.prodTyping ? "checked" : ""} style="width:22px;height:22px"> Escribir la respuesta en tarjetas de producción</label>
+    <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sEar" ${st.listenFirst ? "checked" : ""} style="width:22px;height:22px"> Modo oído: en las tarjetas de reconocimiento, primero solo audio</label>
   </section>
   <section class="card">
     <h2>Copia de seguridad</h2>
@@ -421,6 +440,7 @@
     $("#sTest").onclick = () => Speech.speak("Guten Tag! Ich lerne jeden Tag Deutsch.").then(ok => { if (!ok) toast("No hay voz alemana disponible en este navegador"); });
     $("#sAuto").onchange = e => { st.autoplay = e.target.checked; save(); };
     $("#sType").onchange = e => { st.prodTyping = e.target.checked; save(); };
+    $("#sEar").onchange = e => { st.listenFirst = e.target.checked; save(); };
     $("#sExp").onclick = async () => {
       const data = JSON.stringify(Store.state);
       const box = $("#sBox"); box.hidden = false; box.value = data; box.select();

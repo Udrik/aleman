@@ -1,7 +1,7 @@
 /* Hablar: tutor de conversación con IA, corrección de textos, sombra y clases. */
 (function () {
   const { $, $$, esc } = App;
-  const TABS = [["tutor", "Tutor de conversación"], ["escribir", "Corregir un texto"], ["sombra", "Sombra (pronunciación)"], ["clase", "Clase con profesor"]];
+  const TABS = [["tutor", "Tutor de conversación"], ["escribir", "Corregir un texto"], ["pron", "Pronunciación"], ["sombra", "Sombra"], ["clase", "Clase con profesor"]];
   const chats = {}; // historial por escenario, solo en esta visita
 
   const WRITING = {
@@ -18,7 +18,7 @@
 <div id="pane"></div>`;
     $$("[data-tab]", main).forEach(b => b.onclick = () => { App.sub.speakTab = b.dataset.tab; App.render(); });
     const pane = $("#pane");
-    ({ tutor, escribir, sombra, clase })[tab](pane);
+    ({ tutor, escribir, sombra, clase, pron: App.pronView })[tab](pane);
   };
 
   function noAI(pane, what) {
@@ -57,9 +57,9 @@ ${App.umlautBar()}
 
     function paint() {
       chat.innerHTML = hist.map((m, i) => {
-        if (m.role === "ai") return `<div class="msg ai"><div lang="de">${esc(m.text)}</div>${m.es ? `<div class="tr" hidden data-tr="${i}">${esc(m.es)}</div>` : ""}<div class="acts"><button class="ghost" data-say="${i}">▶ Escuchar</button>${m.es ? `<button class="ghost" data-show="${i}">Traducir</button>` : ""}</div></div>`;
+        if (m.role === "ai") return `<div class="msg ai"><div lang="de" data-sent="${i}">${App.wordsHtml(m.text)}</div>${m.es ? `<div class="tr" hidden data-tr="${i}">${esc(m.es)}</div>` : ""}<div class="acts"><button class="ghost" data-say="${i}">▶ Escuchar</button>${m.es ? `<button class="ghost" data-show="${i}">Traducir</button>` : ""}</div></div>`;
         if (m.role === "me") return `<div class="msg me" lang="de">${esc(m.text)}</div>`;
-        if (m.role === "corr") return `<div class="corr ${m.ok ? "good" : ""}">${m.ok ? "<b>Correcto.</b> " : `<b>Mejor así:</b> <span lang="de">${esc(m.fixed)}</span><br>`}${esc(m.why || "")}</div>`;
+        if (m.role === "corr") return `<div class="corr ${m.ok ? "good" : ""}">${m.ok ? "<b>Correcto.</b> " : `<b>Mejor así:</b> <span lang="de">${esc(m.fixed)}</span><br>`}${esc(m.why || "")}${!m.ok && m.fixed ? `<div class="row" style="gap:6px;margin-top:6px"><button class="small ghost" data-fsay="${i}">▶</button><button class="small ghost" data-fsave="${i}">Guardar como tarjeta</button></div>` : ""}</div>`;
         if (m.role === "wait") return `<div class="msg ai muted">Escribiendo…</div>`;
         if (m.role === "err") return `<div class="corr">${esc(m.text)}</div>`;
         return "";
@@ -67,6 +67,9 @@ ${App.umlautBar()}
       chat.scrollTop = chat.scrollHeight;
       $$("[data-say]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.say].text));
       $$("[data-show]", chat).forEach(b => b.onclick = () => { const t = $(`[data-tr="${b.dataset.show}"]`, chat); t.hidden = !t.hidden; });
+      $$("[data-fsay]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.fsay].fixed));
+      $$("[data-fsave]", chat).forEach(b => b.onclick = () => { const m = hist[+b.dataset.fsave]; App.saveSentence({ de: m.fixed, es: m.fixedEs || "", source: "Tutor: " + sc.title }); });
+      $$(".msg.ai .wd", chat).forEach(w => w.onclick = ev => { ev.stopPropagation(); const k = +w.closest("[data-sent]").dataset.sent; App.wordPop(w, w.textContent, hist[k].text); });
     }
     paint();
 
@@ -86,13 +89,13 @@ Reglas:
 Conversación hasta ahora:
 ${convo}
 Devuelve SOLO un objeto JSON válido, sin texto adicional:
-{"ok": true|false, "fixed": "frase corregida en alemán o cadena vacía", "why": "explicación en español o cadena vacía", "reply": "tu respuesta en alemán", "reply_es": "traducción al español de tu respuesta"}`;
+{"ok": true|false, "fixed": "frase corregida en alemán o cadena vacía", "fixed_es": "traducción al español de la frase corregida o cadena vacía", "why": "explicación en español o cadena vacía", "reply": "tu respuesta en alemán", "reply_es": "traducción al español de tu respuesta"}`;
       try {
         const out = await Speech.ask(prompt, { modelTier: "default" });
         const j = Speech.parseJSON(out);
         hist.pop();
         if (j && j.reply) {
-          hist.push({ role: "corr", ok: !!j.ok && !j.fixed, fixed: String(j.fixed || ""), why: String(j.why || "") });
+          hist.push({ role: "corr", ok: !!j.ok && !j.fixed, fixed: String(j.fixed || ""), fixedEs: String(j.fixed_es || ""), why: String(j.why || "") });
           hist.push({ role: "ai", text: String(j.reply), es: String(j.reply_es || "") });
           if (Store.state.settings.autoplay) Speech.speak(String(j.reply));
         } else {

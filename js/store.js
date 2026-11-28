@@ -16,11 +16,11 @@
       settings: {
         level: "A1", newPerDay: 10, retention: 0.9,
         goal: { vocab: 15, input: 30, gram: 10, speak: 5 },
-        ttsEngine: "auto", ttsRate: 0.9, autoplay: true, prodTyping: true,
+        ttsEngine: "auto", ttsRate: 0.9, autoplay: true, prodTyping: true, listenFirst: false,
         onboarded: false, started: Date.now()
       },
       cards: {}, custom: [], gram: {}, texts: {}, log: {}, newDay: { date: "", count: 0 },
-      shadow: { done: 0 }, t: {}
+      shadow: { done: 0 }, pron: {}, drills: {}, dict: { done: 0, ok: 0 }, t: {}
     };
   }
 
