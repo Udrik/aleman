@@ -20,37 +20,68 @@
     try { window.speechSynthesis.onvoiceschanged = notify; window.speechSynthesis.getVoices(); } catch (e) { }
   }
 
-  function engine() {
+  const hasSynth = () => "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+  let failNotified = false, lastOk = null;
+
+  /* Orden de preferencia de motores para esta llamada. */
+  function engines() {
     const pref = (window.Store && Store.state && Store.state.settings.ttsEngine) || "auto";
-    const hasBrowser = !!browserVoice();
-    if (pref === "claude" && claudeTts) return "claude";
-    if (pref === "browser" && hasBrowser) return "browser";
-    if (hasBrowser) return "browser";
-    if (claudeTts) return "claude";
-    return null;
+    const list = [];
+    const add = e => { if (e && !list.includes(e)) list.push(e); };
+    if (pref === "claude") add(claudeTts && "claude");
+    if (pref === "browser") add(hasSynth() && "browser");
+    if (browserVoice()) add("browser");      /* voz alemana instalada: la más rápida */
+    add(claudeTts && "claude");               /* voz de Claude en claude.ai */
+    add(hasSynth() && "browser");             /* navegador sin voz alemana detectada: se intenta igualmente */
+    return list;
   }
+  function engine() { return engines()[0] || null; }
 
   function rate() { return (window.Store && Store.state && Store.state.settings.ttsRate) || 0.9; }
+
+  function speakBrowser(text, r) {
+    return new Promise(res => {
+      let started = false, done = false;
+      const finish = ok => { if (!done) { done = true; res(ok); } };
+      try {
+        const ss = window.speechSynthesis;
+        ss.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const v = browserVoice(); if (v) u.voice = v;
+        u.lang = (v && v.lang) || "de-DE"; u.rate = r;
+        u.onstart = () => { started = true; };
+        u.onend = () => finish(true);
+        u.onerror = ev => finish(!!(ev && (ev.error === "interrupted" || ev.error === "canceled")));
+        ss.speak(u);
+        try { ss.resume(); } catch (e) { }
+        /* Si en 3 s no ha empezado a sonar, el navegador no puede hablar aquí. */
+        setTimeout(() => { if (!started) { try { ss.cancel(); } catch (e) { } finish(false); } }, 3000);
+        /* Tope de seguridad para frases largas. */
+        setTimeout(() => finish(started), 30000 + text.length * 120);
+      } catch (err) { finish(false); }
+    });
+  }
+
+  async function speakClaude(text, r) {
+    try { await claudeTts.speak(text, { language: "de", rate: Math.min(1.5, Math.max(0.7, r)) }); return true; }
+    catch (err) { return !!(err && (err.code === "viewer_stopped" || err.reason === "viewer_stopped")); }
+  }
 
   async function speak(text, opts) {
     opts = opts || {};
     const r = opts.rate || rate();
-    const e = engine();
-    if (!text || !e) return false;
-    if (e === "browser") {
-      return new Promise(res => {
-        try {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          const v = browserVoice(); if (v) u.voice = v;
-          u.lang = (v && v.lang) || "de-DE"; u.rate = r;
-          u.onend = () => res(true); u.onerror = () => res(false);
-          window.speechSynthesis.speak(u);
-        } catch (err) { res(false); }
-      });
+    if (!text) return false;
+    for (const e of engines()) {
+      const ok = e === "browser" ? await speakBrowser(text, r) : await speakClaude(text, r);
+      if (ok) { lastOk = e; return true; }
     }
-    try { await claudeTts.speak(text, { language: "de", rate: Math.min(1.5, Math.max(0.7, r)) }); return true; }
-    catch (err) { return false; }
+    lastOk = false;
+    if (!failNotified && window.App && App.toast) {
+      failNotified = true;
+      App.toast("No se ha podido reproducir el audio. Ve a Ajustes → Probar voz.");
+    }
+    notify();
+    return false;
   }
 
   function stop() {
@@ -113,23 +144,23 @@
   }
 
   /* Carga perezosa de capacidades de claude.ai */
-  async function init() {
-    if (!window.claude || typeof window.claude.use !== "function") { notify(); return; }
-    const [t, d, s] = await Promise.all([
-      window.claude.use("tts").catch(() => null),
-      window.claude.use("dictation").catch(() => null),
-      window.claude.use("sample").catch(() => null)
+  /* Cada capacidad se activa en cuanto llega, sin esperar a las demás. */
+  function init() {
+    if (!window.claude || typeof window.claude.use !== "function") { notify(); return Promise.resolve(); }
+    const one = (name, set) => window.claude.use(name).then(v => { set(v || null); notify(); }).catch(() => null);
+    return Promise.all([
+      one("tts", v => { claudeTts = v; ready.tts = !!v; }),
+      one("dictation", v => { claudeDict = v; ready.dict = !!v; }),
+      one("sample", v => { sample = v; ready.ai = !!v; })
     ]);
-    claudeTts = t || null; claudeDict = d || null; sample = s || null;
-    ready = { tts: !!t, dict: !!d, ai: !!s };
-    notify();
   }
 
   window.Speech = {
     init, speak, stop, dictate, canDictate, ask, parseJSON, engine,
     get hasTTS() { return !!engine(); },
+    get audioBroken() { return lastOk === false; },
     get hasAI() { return !!sample; },
-    get voiceName() { const e = engine(); if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador"; } return e === "claude" ? "Claude" : "ninguna"; },
+    get voiceName() { const e = engine(); if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador (sin voz alemana detectada)"; } return e === "claude" ? "Claude" : "ninguna"; },
     get claudeVoice() { return !!claudeTts; },
     on(f) { subs.add(f); return () => subs.delete(f); },
     disableAI() { sample = null; notify(); }

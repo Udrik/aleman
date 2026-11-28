@@ -183,7 +183,8 @@
     const tip = ev[new Date().getDate() % ev.length];
 
     main.innerHTML = `
-<div class="view-head"><div><h1>Hoy</h1><p>${esc(fmtDate())} · nivel ${esc(s.settings.level)}</p></div></div>
+<div class="view-head"><div><h1>Hoy</h1><p>${esc(fmtDate())} · nivel ${esc(s.settings.level)}</p></div><button class="small" id="voiceTest" style="margin-left:auto">Probar el audio</button></div>
+${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);margin-bottom:18px"><b class="warn">El audio no funciona en este dispositivo.</b> Prueba en Ajustes a cambiar la voz (Claude / Navegador). En el móvil, sube el volumen y desactiva el modo silencio. Si sigue sin sonar, abre la app en Chrome en el ordenador.</div>` : ""}
 <div class="today">
   <section>
     <div class="row" style="justify-content:space-between"><b>${fmtMin(done)} de ${fmtMin(total)}</b><span class="muted">${done >= total ? "Objetivo cumplido" : "Quedan " + fmtMin(total - done)}</span></div>
@@ -240,6 +241,7 @@
   </aside>
 </div>`;
 
+    $("#voiceTest").onclick = () => Speech.speak("Hallo! Ich lerne Deutsch.").then(ok => { App.toast(ok ? "Audio correcto (" + Speech.voiceName + ")" : "No se oye: revisa Ajustes → Voz alemana"); if (!ok) render(); });
     $$("[data-go]", main).forEach(b => b.onclick = () => { App.sub.reviewFilter = b.dataset.filter || "vocab"; App.go(b.dataset.go); });
     $$("[data-lesson]", main).forEach(b => b.onclick = () => { App.sub.lesson = b.dataset.lesson; App.go("gramatica"); });
     $$("[data-timer]", main).forEach(b => b.onclick = () => {

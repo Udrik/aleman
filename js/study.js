@@ -196,19 +196,24 @@
       stage.innerHTML = `<div class="flash anim">${kindLine(it, ear ? "Escucha: ¿qué significa?" : "¿Qué significa?")}
         ${ear ? `<div class="front es" id="hid">Escucha</div>` : frontHtml(it)}
         <div class="row" style="justify-content:center"><button class="small ${ear ? "" : "ghost"}" data-say="${esc(sayText(it))}">▶ Escuchar</button></div>
+        <form class="typein" id="rf" autocomplete="off"><input type="text" id="rin" placeholder="Escribe qué significa (opcional)" aria-label="Significado en español"><button class="primary" id="reveal">Mostrar <small style="opacity:.7">(Intro)</small></button></form>
         <div id="ans"></div>
-        <button class="primary" id="reveal">Mostrar respuesta <small style="opacity:.7">(espacio)</small></button>
         <div id="grades"></div></div>
-        <p class="kbd">Di la respuesta en voz alta antes de mirarla.</p>`;
+        <p class="kbd">Escribe o di en voz alta qué significa y pulsa Intro. Luego compara y califica con honestidad.</p>`;
       wireSay();
       if (st.settings.autoplay || ear) Speech.speak(sayText(it));
-      $("#reveal").onclick = () => {
+      $("#rf").onsubmit = ev => {
+        ev.preventDefault();
+        if (phase !== "front") return;
         phase = "back";
+        const guess = $("#rin").value.trim();
         if (ear) $("#hid").outerHTML = frontHtml(it);
-        $("#ans").innerHTML = isFrase(it) ? answerBlock(it) : answerBlock(it).replace('<div class="big">' + deHtml(it.de) + "</div>", "");
-        $("#reveal").remove(); wireSay(); grades(id, c, 0);
+        const m = guess ? meaningMatch(guess, it.es) : null;
+        const vh = guess ? `<div class="verdict ${m ? "ok" : "warn"}">${m ? "Coincide con la traducción" : "No coincide con la traducción guardada: compara y decide tú"}</div>` : "";
+        $("#ans").innerHTML = vh + (isFrase(it) ? answerBlock(it) : answerBlock(it).replace('<div class="big">' + deHtml(it.de) + "</div>", ""));
+        $("#rin").readOnly = true; $("#reveal").remove(); wireSay(); grades(id, c, guess ? (m ? 3 : 1) : 0);
       };
-      $("#reveal").focus();
+      $("#rin").focus();
     }
 
     function showProd(id, c, it) {
@@ -335,6 +340,13 @@
 
     function wireSay() { $$("[data-say]", stage).forEach(b => b.onclick = () => Speech.speak(b.dataset.say)); }
 
+    /* Comparación flexible del significado en español (sin tildes, artículos ni signos). */
+    function meaningMatch(guess, es) {
+      const n = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[¡!¿?.«»"]/g, " ")
+        .replace(/\b(el|la|los|las|un|una|unos|unas|lo|a|de|se)\b/g, " ").replace(/\s+/g, " ").trim();
+      const g = n(guess); if (g.length < 2) return false;
+      return es.split(/[,;/()]|\by\b|\bo\b/).map(n).filter(x => x.length > 1).some(m => m === g || (g.length >= 4 && (m.includes(g) || g.includes(m))) || (m.length >= 5 && lev(m, g) <= 2));
+    }
     const onKey = e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.disabled) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
