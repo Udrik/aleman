@@ -1,0 +1,137 @@
+/* Voz: síntesis (alemán) y dictado, con las capacidades de claude.ai
+   cuando existen y las del navegador como alternativa. También envuelve
+   la llamada al modelo para el tutor de conversación. */
+(function () {
+  let claudeTts = null, claudeDict = null, sample = null;
+  let ready = { tts: false, dict: false, ai: false };
+  const subs = new Set();
+  const notify = () => subs.forEach(f => { try { f(); } catch (e) { } });
+
+  /* ---------- Síntesis de voz ---------- */
+  function browserVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    const de = vs.filter(v => /^de(-|_|$)/i.test(v.lang));
+    if (!de.length) return null;
+    const pref = de.find(v => /google|premium|enhanced|natural|neural/i.test(v.name)) || de.find(v => /de-DE/i.test(v.lang)) || de[0];
+    return pref;
+  }
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.onvoiceschanged = notify; window.speechSynthesis.getVoices(); } catch (e) { }
+  }
+
+  function engine() {
+    const pref = (window.Store && Store.state && Store.state.settings.ttsEngine) || "auto";
+    const hasBrowser = !!browserVoice();
+    if (pref === "claude" && claudeTts) return "claude";
+    if (pref === "browser" && hasBrowser) return "browser";
+    if (hasBrowser) return "browser";
+    if (claudeTts) return "claude";
+    return null;
+  }
+
+  function rate() { return (window.Store && Store.state && Store.state.settings.ttsRate) || 0.9; }
+
+  async function speak(text, opts) {
+    opts = opts || {};
+    const r = opts.rate || rate();
+    const e = engine();
+    if (!text || !e) return false;
+    if (e === "browser") {
+      return new Promise(res => {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          const v = browserVoice(); if (v) u.voice = v;
+          u.lang = (v && v.lang) || "de-DE"; u.rate = r;
+          u.onend = () => res(true); u.onerror = () => res(false);
+          window.speechSynthesis.speak(u);
+        } catch (err) { res(false); }
+      });
+    }
+    try { await claudeTts.speak(text, { language: "de", rate: Math.min(1.5, Math.max(0.7, r)) }); return true; }
+    catch (err) { return false; }
+  }
+
+  function stop() {
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) { }
+    try { if (claudeTts) claudeTts.stop(); } catch (e) { }
+  }
+
+  /* ---------- Dictado (alemán) ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function canDictate() { return !!claudeDict || !!SR; }
+
+  /* Inicia el dictado. Debe llamarse directamente desde un clic.
+     handlers: { partial(text), final(text), state(listening:boolean, reason) } */
+  function dictate(h) {
+    if (claudeDict) {
+      const offs = [];
+      try {
+        offs.push(claudeDict.onPartial(({ text }) => h.partial && h.partial(text)));
+        offs.push(claudeDict.onFinal(({ text }) => h.final && h.final(text)));
+        offs.push(claudeDict.onState(({ state, reason }) => h.state && h.state(state === "listening", reason)));
+      } catch (e) { }
+      const p = claudeDict.start();
+      p.catch(err => { h.state && h.state(false, (err && err.code) || "error"); });
+      return { stop: () => { try { claudeDict.stop(); } catch (e) { } offs.forEach(o => { try { typeof o === "function" && o(); } catch (e) { } }); } };
+    }
+    if (SR) {
+      const rec = new SR();
+      rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = false;
+      rec.onresult = ev => {
+        let fin = "", part = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) fin += t; else part += t;
+        }
+        if (part && h.partial) h.partial(part);
+        if (fin && h.final) h.final(fin);
+      };
+      rec.onstart = () => h.state && h.state(true);
+      rec.onend = () => h.state && h.state(false, "stopped");
+      rec.onerror = e => h.state && h.state(false, e.error || "error");
+      try { rec.start(); } catch (e) { h.state && h.state(false, "error"); }
+      return { stop: () => { try { rec.stop(); } catch (e) { } } };
+    }
+    h.state && h.state(false, "unsupported");
+    return { stop() { } };
+  }
+
+  /* ---------- Tutor IA ---------- */
+  async function ask(messages, opts) {
+    if (!sample) throw { code: "not_available" };
+    const res = await sample(messages, Object.assign({ cache: false }, opts || {}));
+    return (res && res.text) || "";
+  }
+
+  function parseJSON(text) {
+    if (!text) return null;
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { return JSON.parse(m[0]); } catch (e) { return null; }
+  }
+
+  /* Carga perezosa de capacidades de claude.ai */
+  async function init() {
+    if (!window.claude || typeof window.claude.use !== "function") { notify(); return; }
+    const [t, d, s] = await Promise.all([
+      window.claude.use("tts").catch(() => null),
+      window.claude.use("dictation").catch(() => null),
+      window.claude.use("sample").catch(() => null)
+    ]);
+    claudeTts = t || null; claudeDict = d || null; sample = s || null;
+    ready = { tts: !!t, dict: !!d, ai: !!s };
+    notify();
+  }
+
+  window.Speech = {
+    init, speak, stop, dictate, canDictate, ask, parseJSON, engine,
+    get hasTTS() { return !!engine(); },
+    get hasAI() { return !!sample; },
+    get voiceName() { const e = engine(); if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador"; } return e === "claude" ? "Claude" : "ninguna"; },
+    get claudeVoice() { return !!claudeTts; },
+    on(f) { subs.add(f); return () => subs.delete(f); },
+    disableAI() { sample = null; notify(); }
+  };
+})();

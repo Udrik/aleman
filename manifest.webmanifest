@@ -1,0 +1,13 @@
+{
+  "name": "Deutsch täglich",
+  "short_name": "Deutsch",
+  "description": "Plan diario para aprender alemán basado en evidencia.",
+  "start_url": "./index.html#hoy",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f6c800",
+  "lang": "es",
+  "icons": [
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
