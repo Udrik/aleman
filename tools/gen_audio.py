@@ -3,9 +3,9 @@ Agrupa los MP3 en paquetes de ~1,5 MB y crea un índice texto -> (paquete, inici
 import io, json, os, subprocess, sys, wave, time
 from piper import PiperVoice
 
-# Uso: node tools/extract_audio_lines.js lines.json && python3 tools/gen_audio.py lines.json thorsten.onnx kerstin.onnx
+# Uso: node tools/extract_audio_lines.js lines.json && python3 tools/gen_audio.py lines.json de_DE-thorsten-high.onnx de_DE-kerstin-low.onnx [carpeta_salida]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'audio')
+OUT = sys.argv[4] if len(sys.argv) > 4 else os.path.join(ROOT, 'audio')
 os.makedirs(OUT, exist_ok=True)
 lines = json.load(open(sys.argv[1], encoding='utf-8'))
 groups = list(dict.fromkeys(i['g'] for i in lines))
@@ -16,8 +16,11 @@ def mp3(text, v='m'):
     b = io.BytesIO()
     with wave.open(b, 'wb') as w:
         voices[v].synthesize_wav(text, w)
+    # Piper normaliza cada frase al máximo (0 dBFS); se baja 6 dB para que el MP3 no se recorte
+    # y se quita el ruido grave. 64 kbps evita los artefactos de compresión.
     r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'wav', '-i', 'pipe:0',
-                        '-ac', '1', '-ar', '22050', '-c:a', 'libmp3lame', '-b:a', '40k', '-f', 'mp3', 'pipe:1'],
+                        '-af', 'highpass=f=70,volume=-6dB', '-ac', '1', '-ar', '22050',
+                        '-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3', 'pipe:1'],
                        input=b.getvalue(), capture_output=True, check=True)
     return r.stdout
 
