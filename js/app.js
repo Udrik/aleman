@@ -410,7 +410,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
   <section class="card">
     <h2>Voz y repaso</h2>
     <label for="sEng" style="margin-top:14px">Voz alemana</label>
-    <select id="sEng"><option value="auto">Automática</option><option value="browser">Navegador</option><option value="claude">Claude</option></select>
+    <select id="sEng"><option value="auto">Automática (audio grabado primero)</option><option value="recorded">Solo audio grabado</option><option value="browser">Voz del navegador</option><option value="claude">Voz de Claude</option></select>
     <p class="muted" style="font-size:14px">En uso: ${esc(Speech.voiceName)}.</p>
     <label for="sRate">Velocidad: <b id="sRateV">${st.ttsRate}</b></label>
     <input id="sRate" type="range" min="0.7" max="1.2" step="0.05" value="${st.ttsRate}" style="width:100%">

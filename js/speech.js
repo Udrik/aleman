@@ -20,6 +20,63 @@
     try { window.speechSynthesis.onvoiceschanged = notify; window.speechSynthesis.getVoices(); } catch (e) { }
   }
 
+  /* ---------- Audio grabado (Piper, voz Thorsten, CC0) ----------
+     Los clips están agrupados en paquetes MP3; index.json da paquete, inicio y longitud. */
+  let rIndex = null, rIndexP = null, rEl = null, unlocked = false;
+  const packs = {};
+  function loadIndex() {
+    if (!rIndexP) rIndexP = fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(j => { rIndex = j; notify(); prefetch(); return j; }).catch(() => null);
+    return rIndexP;
+  }
+  function getPack(name) {
+    if (!packs[name]) packs[name] = fetch("audio/" + name).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(e => { delete packs[name]; throw e; });
+    return packs[name];
+  }
+  function prefetch() {
+    const lv = ((window.Store && Store.state && Store.state.settings.level) || "A1").toLowerCase();
+    ["w-" + lv + "-1.mp3", "e-" + lv + "-1.mp3"].forEach(n => getPack(n).catch(() => { }));
+  }
+  function audioEl() {
+    if (!rEl) { rEl = new Audio(); rEl.preload = "auto"; try { rEl.preservesPitch = true; } catch (e) { } }
+    return rEl;
+  }
+  /* WAV de silencio para desbloquear el audio en el primer toque (iOS/Android). */
+  function silentUrl() {
+    const n = 441, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+  }
+  function unlock() {
+    if (unlocked) return; unlocked = true;
+    try {
+      const a = audioEl();
+      if (a.src && !a.paused) return;
+      a.src = silentUrl(); const p = a.play();
+      if (p && p.catch) p.catch(err => { if (err && err.name === "NotAllowedError") unlocked = false; });
+    } catch (e) { unlocked = false; }
+  }
+  ["pointerdown", "touchstart", "keydown"].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+  const hasRec = text => !!(rIndex && rIndex[text]);
+  async function speakRecorded(text, r) {
+    const ent = rIndex && rIndex[text]; if (!ent) return false;
+    let buf; try { buf = await getPack(ent[0]); } catch (e) { return false; }
+    const a = audioEl();
+    const url = URL.createObjectURL(new Blob([buf.slice(ent[1], ent[1] + ent[2])], { type: "audio/mpeg" }));
+    return new Promise(res => {
+      let done = false;
+      const fin = ok => { if (done) return; done = true; a.onended = a.onerror = null; setTimeout(() => URL.revokeObjectURL(url), 1000); res(ok); };
+      a.onended = () => fin(true); a.onerror = () => fin(false);
+      try {
+        a.pause(); a.src = url; a.playbackRate = Math.min(1.5, Math.max(0.5, r));
+        const p = a.play();
+        if (p && p.catch) p.catch(err => fin(!!(err && err.name === "AbortError")));
+      } catch (e) { fin(false); }
+      setTimeout(() => fin(true), 60000);
+    });
+  }
+
   const hasSynth = () => "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
   let failNotified = false, lastOk = null;
 
@@ -28,6 +85,7 @@
     const pref = (window.Store && Store.state && Store.state.settings.ttsEngine) || "auto";
     const list = [];
     const add = e => { if (e && !list.includes(e)) list.push(e); };
+    if (pref === "auto" || pref === "recorded") add(rIndex && "recorded");
     if (pref === "claude") add(claudeTts && "claude");
     if (pref === "browser") add(hasSynth() && "browser");
     if (browserVoice()) add("browser");      /* voz alemana instalada: la más rápida */
@@ -71,8 +129,10 @@
     opts = opts || {};
     const r = opts.rate || rate();
     if (!text) return false;
+    if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 1500))]);
     for (const e of engines()) {
-      const ok = e === "browser" ? await speakBrowser(text, r) : await speakClaude(text, r);
+      if (e === "recorded" && !hasRec(text)) continue;
+      const ok = e === "recorded" ? await speakRecorded(text, r) : e === "browser" ? await speakBrowser(text, r) : await speakClaude(text, r);
       if (ok) { lastOk = e; return true; }
     }
     lastOk = false;
@@ -85,6 +145,7 @@
   }
 
   function stop() {
+    try { if (rEl) rEl.pause(); } catch (e) { }
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) { }
     try { if (claudeTts) claudeTts.stop(); } catch (e) { }
   }
@@ -146,6 +207,7 @@
   /* Carga perezosa de capacidades de claude.ai */
   /* Cada capacidad se activa en cuanto llega, sin esperar a las demás. */
   function init() {
+    loadIndex();
     if (!window.claude || typeof window.claude.use !== "function") { notify(); return Promise.resolve(); }
     const one = (name, set) => window.claude.use(name).then(v => { set(v || null); notify(); }).catch(() => null);
     return Promise.all([
@@ -160,7 +222,7 @@
     get hasTTS() { return !!engine(); },
     get audioBroken() { return lastOk === false; },
     get hasAI() { return !!sample; },
-    get voiceName() { const e = engine(); if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador (sin voz alemana detectada)"; } return e === "claude" ? "Claude" : "ninguna"; },
+    get voiceName() { const e = engine(); if (e === "recorded") return "audio grabado (voz Thorsten)"; if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador (sin voz alemana detectada)"; } return e === "claude" ? "Claude" : "ninguna"; },
     get claudeVoice() { return !!claudeTts; },
     on(f) { subs.add(f); return () => subs.delete(f); },
     disableAI() { sample = null; notify(); }
