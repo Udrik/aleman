@@ -47,5 +47,6 @@ Para regenerarlo tras cambiar el contenido:
 
 ```
 node tools/extract_audio_lines.js lines.json
-python3 tools/gen_audio.py lines.json de_DE-thorsten-medium.onnx de_DE-kerstin-low.onnx
+python3 tools/gen_audio.py lines.json de_DE-thorsten-high.onnx de_DE-kerstin-low.onnx audio 1.45 s-   # normal
+python3 tools/gen_audio.py lines.json de_DE-thorsten-high.onnx de_DE-kerstin-low.onnx audio 2.0 x-    # lenta
 ```
