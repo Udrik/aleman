@@ -5,7 +5,7 @@
    formas: sustantivos → plural; verbos → 3.ª pers. presente · Präteritum · Perfekt;
            adjetivos → comparativo · superlativo (solo si es irregular). */
 (window.DATA_VOCAB = window.DATA_VOCAB || []).push({ level: "A1", raw: `
-phr|Hallo!||¡Hola!|Hallo, ich bin Anna.|Hola, soy Anna.
+phr|Hallo!||¡Hola!|Hallo, ich bin Tom.|Hola, soy Tom.
 phr|Guten Morgen!||¡Buenos días! (por la mañana)|Guten Morgen, Herr Weber!|¡Buenos días, señor Weber!
 phr|Guten Tag!||¡Buenos días! / ¡Buenas tardes!|Guten Tag, wie kann ich helfen?|Buenas, ¿en qué puedo ayudar?
 phr|Guten Abend!||¡Buenas tardes! / ¡Buenas noches! (al llegar)|Guten Abend, meine Damen und Herren.|Buenas noches, señoras y señores.

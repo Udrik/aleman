@@ -12,7 +12,7 @@ v|sich fühlen|fühlt sich · fühlte sich · hat sich gefühlt|sentirse|Ich fü
 v|sich erinnern (an + Akk.)|erinnert sich · erinnerte sich · hat sich erinnert|acordarse de|Erinnerst du dich an unseren Urlaub?|¿Te acuerdas de nuestras vacaciones?
 v|sich ärgern (über + Akk.)|ärgert sich · ärgerte sich · hat sich geärgert|enfadarse por|Ich ärgere mich über den Lärm.|Me molesta el ruido.
 v|sich kümmern (um + Akk.)|kümmert sich · kümmerte sich · hat sich gekümmert|ocuparse de, cuidar de|Sie kümmert sich um ihre Mutter.|Ella cuida de su madre.
-v|sich vorstellen|stellt sich vor · stellte sich vor · hat sich vorgestellt|presentarse; imaginarse (+ Dat.)|Darf ich mich vorstellen? Ich heiße Ana.|¿Me permite presentarme? Me llamo Ana.
+v|sich vorstellen|stellt sich vor · stellte sich vor · hat sich vorgestellt|presentarse; imaginarse (+ Dat.)|Darf ich mich vorstellen? Ich heiße Pablo.|¿Me permite presentarme? Me llamo Pablo.
 v|sich entschuldigen|entschuldigt sich · entschuldigte sich · hat sich entschuldigt|disculparse|Er hat sich für den Fehler entschuldigt.|Se ha disculpado por el error.
 v|sich gewöhnen (an + Akk.)|gewöhnt sich · gewöhnte sich · hat sich gewöhnt|acostumbrarse a|Ich habe mich an das Wetter gewöhnt.|Me he acostumbrado al tiempo.
 v|sich verlieben (in + Akk.)|verliebt sich · verliebte sich · hat sich verliebt|enamorarse de|Er hat sich in seine Kollegin verliebt.|Se ha enamorado de su compañera.
