@@ -266,7 +266,7 @@
     get audioBroken() { return lastOk === false; },
     get diag() { return diag.slice(); },
     get env() {
-      return ["claude.ai: " + (window.claude ? "sí" : "no"), "índice de audio: " + (rIndex ? "cargado" : "no"), "voz de Claude: " + (claudeTts ? "sí" : "no"),
+      return ["voz elegida en Ajustes: " + ((window.Store && Store.state && Store.state.settings.ttsEngine) || "auto"), "claude.ai: " + (window.claude ? "sí" : "no"), "índice de audio: " + (rIndex ? "cargado" : "no"), "voz de Claude: " + (claudeTts ? "sí" : "no"),
         "voz del navegador: " + (hasSynth() ? ((window.speechSynthesis.getVoices() || []).length + " voces") : "no"),
         "Web Audio: " + (window.AudioContext || window.webkitAudioContext ? "sí" : "no"), "navegador: " + navigator.userAgent.slice(0, 120)];
     },

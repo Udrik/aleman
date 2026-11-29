@@ -247,6 +247,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
       const box = $("#diagBox"); box.hidden = false; box.innerHTML = "<b>Probando el audio…</b>";
       const paint = ok => {
         box.innerHTML = `<b>${ok === true ? "La app dice que el audio ha sonado. Si no lo has oído, sube el volumen y quita el modo silencio." : ok === false ? "El audio ha fallado." : "La prueba sigue sin terminar tras 25 s."}</b>
+          ${ok === true && /iPhone|iPad/.test(navigator.userAgent) ? '<p style="margin:6px 0 0">En iPhone, el <b>modo silencio</b> (campana tachada arriba, interruptor o botón de acción del lateral) apaga el sonido de las webs aunque el volumen esté al máximo. Desactívalo y vuelve a probar.</p>' : ""}
           <p class="muted" style="font-size:13px;margin:6px 0 0">Haz una captura de este recuadro y envíamela.</p>
           <pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(Speech.env.concat(["—"], Speech.diag).join("\n"))}</pre>`;
       };
@@ -502,6 +503,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
   /* ---------- Arranque ---------- */
   function start() {
     Store.load(); Deck.build(); loadTimer();
+    if (!Store.state.settings.audioV2) { Store.state.settings.ttsEngine = "auto"; Store.state.settings.audioV2 = true; Store.touch("meta"); }
     shell();
     window.addEventListener("hashchange", render);
     Store.on(k => { if (k === "sync") paintStatus(); });
@@ -509,7 +511,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
     if (!Store.state.settings.onboarded) onboarding();
     Speech.init().then(() => { if (["hoy", "hablar", "ajustes"].includes(App.current) && !document.querySelector(".modal")) render(); });
     Speech.on(() => { });
-    Store.connect().then(ok => { if (ok) { paintStatus(); if (Store.state.settings.onboarded && obClose) { obClose(); obClose = null; } if (App.current === "hoy" && !document.querySelector(".modal")) render(); if (!Store.state.settings.onboarded && !document.querySelector(".modal")) onboarding(); } });
+    Store.connect().then(ok => { if (ok) { if (!Store.state.settings.audioV2) { Store.state.settings.ttsEngine = "auto"; Store.state.settings.audioV2 = true; Store.touch("meta"); } paintStatus(); if (Store.state.settings.onboarded && obClose) { obClose(); obClose = null; } if (App.current === "hoy" && !document.querySelector(".modal")) render(); if (!Store.state.settings.onboarded && !document.querySelector(".modal")) onboarding(); } });
     if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) {
       try { navigator.serviceWorker.register("sw.js").catch(() => { }); } catch (e) { }
     }
