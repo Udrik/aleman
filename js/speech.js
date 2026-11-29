@@ -22,14 +22,25 @@
 
   /* ---------- Audio grabado (Piper, voz Thorsten, CC0) ----------
      Los clips están agrupados en paquetes MP3; index.json da paquete, inicio y longitud. */
-  let rIndex = null, rIndexP = null, rEl = null, unlocked = false;
+  let rIndex = null, rIndexP = null, rEl = null, unlocked = false, actx = null;
   const packs = {};
+  /* Registro de diagnóstico: qué se ha intentado y qué ha fallado. */
+  const diag = [];
+  function note(msg) { diag.push(new Date().toLocaleTimeString("es-ES") + " " + msg); if (diag.length > 12) diag.shift(); }
+  function timeout(pr, ms, label) {
+    return Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(label + ": sin respuesta en " + Math.round(ms / 1000) + " s")), ms))]);
+  }
   function loadIndex() {
-    if (!rIndexP) rIndexP = fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(j => { rIndex = j; notify(); prefetch(); return j; }).catch(() => null);
+    if (!rIndexP) rIndexP = timeout(fetch("audio/index.json"), 12000, "índice de audio")
+      .then(r => { if (!r.ok) throw new Error("índice de audio: HTTP " + r.status); return r.json(); })
+      .then(j => { rIndex = j; note("índice de audio cargado (" + Object.keys(j).length + " clips)"); notify(); prefetch(); return j; })
+      .catch(e => { note("ERROR " + (e && e.message || e)); rIndexP = null; return null; });
     return rIndexP;
   }
   function getPack(name) {
-    if (!packs[name]) packs[name] = fetch("audio/" + name).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(e => { delete packs[name]; throw e; });
+    if (!packs[name]) packs[name] = timeout(fetch("audio/" + name), 20000, "paquete " + name)
+      .then(r => { if (!r.ok) throw new Error("paquete " + name + ": HTTP " + r.status); return r.arrayBuffer(); })
+      .catch(e => { delete packs[name]; note("ERROR " + (e && e.message || e)); throw e; });
     return packs[name];
   }
   function prefetch() {
@@ -49,6 +60,11 @@
     return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
   }
   function unlock() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !actx) actx = new AC();
+      if (actx && actx.state === "suspended") actx.resume().catch(() => { });
+    } catch (e) { }
     if (unlocked) return; unlocked = true;
     try {
       const a = audioEl();
@@ -59,20 +75,46 @@
   }
   ["pointerdown", "touchstart", "keydown"].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   const hasRec = text => !!(rIndex && rIndex[text]);
+  /* Alternativa: Web Audio API, por si el elemento <audio> está bloqueado. */
+  async function playWebAudio(bytes, r) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { note("Web Audio no disponible"); return false; }
+    try {
+      if (!actx) actx = new AC();
+      if (actx.state === "suspended") await timeout(actx.resume(), 2000, "activar Web Audio");
+      const ab = await new Promise((res, rej) => { const pr = actx.decodeAudioData(bytes, res, rej); if (pr && pr.then) pr.then(res, rej); });
+      return await new Promise(res => {
+        const src = actx.createBufferSource(); src.buffer = ab; src.playbackRate.value = r;
+        src.connect(actx.destination); src.onended = () => res(true); src.start();
+        setTimeout(() => res(true), ab.duration * 1000 / r + 1500);
+      });
+    } catch (e) { note("ERROR Web Audio: " + (e && (e.name || e.message) || e)); return false; }
+  }
+
   async function speakRecorded(text, r) {
     const ent = rIndex && rIndex[text]; if (!ent) return false;
     let buf; try { buf = await getPack(ent[0]); } catch (e) { return false; }
+    const ok = await playElement(buf, ent, r);
+    if (ok) return true;
+    return playWebAudio(buf.slice(ent[1], ent[1] + ent[2]), r);
+  }
+
+  function playElement(buf, ent, r) {
     const a = audioEl();
     const url = URL.createObjectURL(new Blob([buf.slice(ent[1], ent[1] + ent[2])], { type: "audio/mpeg" }));
     return new Promise(res => {
       let done = false;
       const fin = ok => { if (done) return; done = true; a.onended = a.onerror = null; setTimeout(() => URL.revokeObjectURL(url), 1000); res(ok); };
       a.onended = () => fin(true); a.onerror = () => fin(false);
+      let playing = false;
+      a.onplaying = () => { playing = true; };
       try {
         a.pause(); a.src = url; a.playbackRate = Math.min(1.5, Math.max(0.5, r));
         const p = a.play();
-        if (p && p.catch) p.catch(err => fin(!!(err && err.name === "AbortError")));
-      } catch (e) { fin(false); }
+        if (p && p.catch) p.catch(err => { if (err && err.name === "AbortError") return fin(true); note("ERROR <audio>: " + (err && err.name)); fin(false); });
+      } catch (e) { note("ERROR <audio>: " + (e && e.name)); fin(false); }
+      /* Si en 5 s no ha empezado a sonar, se da por fallido y se prueba otra vía. */
+      setTimeout(() => { if (!playing && !done) { note("ERROR <audio>: no empezó a sonar en 5 s"); try { a.pause(); } catch (e) { } fin(false); } }, 5000);
       setTimeout(() => fin(true), 60000);
     });
   }
@@ -129,11 +171,12 @@
     opts = opts || {};
     const r = opts.rate || rate();
     if (!text) return false;
-    if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 1500))]);
+    if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 4000))]);
     for (const e of engines()) {
       if (e === "recorded" && !hasRec(text)) continue;
       const ok = e === "recorded" ? await speakRecorded(text, r) : e === "browser" ? await speakBrowser(text, r) : await speakClaude(text, r);
-      if (ok) { lastOk = e; return true; }
+      if (ok) { lastOk = e; note("OK: sonó con " + (e === "recorded" ? "audio grabado" : e === "browser" ? "voz del navegador" : "voz de Claude")); return true; }
+      note("falló: " + e);
     }
     lastOk = false;
     if (!failNotified && window.App && App.toast) {
@@ -221,6 +264,12 @@
     init, speak, stop, dictate, canDictate, ask, parseJSON, engine,
     get hasTTS() { return !!engine(); },
     get audioBroken() { return lastOk === false; },
+    get diag() { return diag.slice(); },
+    get env() {
+      return ["claude.ai: " + (window.claude ? "sí" : "no"), "índice de audio: " + (rIndex ? "cargado" : "no"), "voz de Claude: " + (claudeTts ? "sí" : "no"),
+        "voz del navegador: " + (hasSynth() ? ((window.speechSynthesis.getVoices() || []).length + " voces") : "no"),
+        "Web Audio: " + (window.AudioContext || window.webkitAudioContext ? "sí" : "no"), "navegador: " + navigator.userAgent.slice(0, 120)];
+    },
     get hasAI() { return !!sample; },
     get voiceName() { const e = engine(); if (e === "recorded") return "audio grabado (voz Thorsten)"; if (e === "browser") { const v = browserVoice(); return v ? v.name : "navegador (sin voz alemana detectada)"; } return e === "claude" ? "Claude" : "ninguna"; },
     get claudeVoice() { return !!claudeTts; },

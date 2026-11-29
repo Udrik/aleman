@@ -184,6 +184,7 @@
 
     main.innerHTML = `
 <div class="view-head"><div><h1>Hoy</h1><p>${esc(fmtDate())} · nivel ${esc(s.settings.level)}</p></div><button class="small" id="voiceTest" style="margin-left:auto">Probar el audio</button></div>
+<div class="soft" id="diagBox" hidden style="margin-bottom:18px;border:1.5px solid var(--line)"></div>
 ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);margin-bottom:18px"><b class="warn">El audio no funciona en este dispositivo.</b> Prueba en Ajustes a cambiar la voz (Claude / Navegador). En el móvil, sube el volumen y desactiva el modo silencio. Si sigue sin sonar, abre la app en Chrome en el ordenador.</div>` : ""}
 <div class="today">
   <section>
@@ -241,7 +242,18 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
   </aside>
 </div>`;
 
-    $("#voiceTest").onclick = () => Speech.speak("Hallo! Ich lerne Deutsch.").then(ok => { App.toast(ok ? "Audio correcto (" + Speech.voiceName + ")" : "No se oye: revisa Ajustes → Voz alemana"); if (!ok) render(); });
+    $("#voiceTest").onclick = () => {
+      App.toast("Probando el audio…");
+      const box = $("#diagBox"); box.hidden = false; box.innerHTML = "<b>Probando el audio…</b>";
+      const paint = ok => {
+        box.innerHTML = `<b>${ok === true ? "La app dice que el audio ha sonado. Si no lo has oído, sube el volumen y quita el modo silencio." : ok === false ? "El audio ha fallado." : "La prueba sigue sin terminar tras 25 s."}</b>
+          <p class="muted" style="font-size:13px;margin:6px 0 0">Haz una captura de este recuadro y envíamela.</p>
+          <pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(Speech.env.concat(["—"], Speech.diag).join("\n"))}</pre>`;
+      };
+      let settled = false;
+      setTimeout(() => { if (!settled) paint(null); }, 25000);
+      Speech.speak("Hallo! Ich lerne Deutsch.").then(ok => { settled = true; App.toast(ok ? "Audio correcto (" + Speech.voiceName + ")" : "El audio ha fallado: mira el recuadro"); paint(ok); });
+    };
     $$("[data-go]", main).forEach(b => b.onclick = () => { App.sub.reviewFilter = b.dataset.filter || "vocab"; App.go(b.dataset.go); });
     $$("[data-lesson]", main).forEach(b => b.onclick = () => { App.sub.lesson = b.dataset.lesson; App.go("gramatica"); });
     $$("[data-timer]", main).forEach(b => b.onclick = () => {
