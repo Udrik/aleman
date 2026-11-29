@@ -72,6 +72,21 @@
   }
   App.deHtml = deHtml;
 
+  /* Cada botón de escuchar ([data-say]) recibe al lado un botón «Lento». */
+  App.wireSay = function (root) {
+    $$("[data-say]", root).forEach(b => {
+      b.onclick = () => Speech.speak(b.dataset.say);
+      const nx = b.nextElementSibling;
+      if (!(nx && nx.dataset && nx.dataset.slow != null)) {
+        const s = document.createElement("button");
+        s.type = "button"; s.className = "small ghost"; s.dataset.slow = ""; s.textContent = "Lento";
+        s.setAttribute("aria-label", "Escuchar despacio");
+        b.insertAdjacentElement("afterend", s);
+      }
+      b.nextElementSibling.onclick = () => Speech.speak(b.dataset.say, { slow: true });
+    });
+  };
+
   function umlautBar(input) {
     return `<div class="umlauts">${["ä", "ö", "ü", "ß", "Ä", "Ö", "Ü"].map(c => `<button type="button" class="ghost" data-u="${c}" tabindex="-1">${c}</button>`).join("")}</div>`;
   }
@@ -338,7 +353,7 @@
       paintCounts();
     }
 
-    function wireSay() { $$("[data-say]", stage).forEach(b => b.onclick = () => Speech.speak(b.dataset.say)); }
+    function wireSay() { App.wireSay(stage); }
 
     /* Comparación flexible del significado en español (sin tildes, artículos ni signos). */
     function meaningMatch(guess, es) {
@@ -358,6 +373,7 @@
         else if (e.key === "Enter" || e.key === " ") { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.g) return; e.preventDefault(); const b = $(`[data-g="${stage.dataset.sugg || 3}"]`, stage); if (b) b.click(); }
       }
       if (e.key === "p" || e.key === "P") { const b = $("[data-say]", stage); if (b) b.click(); }
+      if ((e.key === "l" || e.key === "L") && phase !== "front") { const b = $("[data-slow]", stage); if (b) b.click(); }
     };
     document.addEventListener("keydown", onKey);
     App.cleanup = () => document.removeEventListener("keydown", onKey);
@@ -421,7 +437,7 @@
         <hr><p class="muted" style="font-size:15px">Reconocer: ${info(r)}<br>Escribir: ${info(p)}</p>
         <div class="row">${!r ? '<button class="primary" id="dLearn">Aprender ahora</button>' : ""}${r ? `<button id="dSus">${r.sus ? "Reactivar" : "Suspender"}</button><button id="dReset">Reiniciar</button>` : ""}${it.custom ? '<button id="dDel" style="color:var(--bad);border-color:var(--bad)">Eliminar</button>' : ""}<button id="dX">Cerrar</button></div>`, (box, close) => {
         $("#dSay", box).onclick = () => Speech.speak(Deck.answerOf(it.de));
-        const se = $("#dSayEx", box); if (se) se.onclick = () => Speech.speak(it.ex);
+        const se = $("#dSayEx", box); if (se) { se.onclick = () => Speech.speak(it.ex); se.insertAdjacentHTML("afterend", '<button class="small" id="dSlow">Ejemplo lento</button>'); $("#dSlow", box).onclick = () => Speech.speak(it.ex, { slow: true }); }
         $("#dX", box).onclick = close;
         const L = $("#dLearn", box); if (L) L.onclick = () => {
           const c = FSRS.newCard(); c.due = Date.now(); Deck.setCard(rid, c); App.dayLog().new++; Store.touch("meta");
@@ -489,7 +505,7 @@
       ${glossText ? `<div>${esc(glossText)}</div>` : ""}
       ${it ? `<div style="margin-top:4px">${it.pseudo || (it.de.toLowerCase() === word.toLowerCase() && !it.info) ? "" : `<span style="opacity:.75">${esc(it.de)}${it.info ? " · " + esc(it.info) : ""}</span><br>`}${esc(it.es)}</div>` : (glossText ? "" : `<div style="opacity:.8">No está en el vocabulario de la app.</div>`)}
       <div class="row" style="margin-top:10px;gap:6px">
-        <button class="small" data-a="w">▶ Palabra</button>${sentence ? '<button class="small" data-a="s">▶ Frase</button>' : ""}
+        <button class="small" data-a="w">▶ Palabra</button>${sentence ? '<button class="small" data-a="s">▶ Frase</button><button class="small" data-a="sl">Frase lenta</button>' : ""}
         ${it && !it.pseudo && !known ? '<button class="small yellow" data-a="learn">Aprender</button>' : ""}
         ${it && !it.pseudo && known ? '<span class="tag">Ya en tu repaso</span>' : ""}
         ${sentence ? '<button class="small yellow" data-a="save">Guardar frase</button>' : ""}
@@ -504,6 +520,7 @@
       const act = a.dataset.a;
       if (act === "w") Speech.speak(it && !it.pseudo && it.type === "n" ? Deck.answerOf(it.de) : word);
       if (act === "s") Speech.speak(sentence);
+      if (act === "sl") Speech.speak(sentence, { slow: true });
       if (act === "learn") { const c = FSRS.newCard(); c.due = Date.now(); Deck.setCard(Deck.rId(it), c); App.dayLog().new++; Store.touch("meta"); App.toast("Añadida: «" + it.de + "» sale en tu próximo repaso"); closePops(); }
       if (act === "save") { closePops(); saveSentence({ de: sentence, cloze: word, source: App.sub.source || "" }); }
     });

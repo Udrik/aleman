@@ -41,6 +41,15 @@
       .catch(e => { note("ERROR " + (e && e.message || e)); rIndexP = null; return null; });
     return rIndexP;
   }
+  /* Versión lenta (generada más despacio, no estirada): se carga al pedirla por primera vez. */
+  let sIndex = null, sIndexP = null;
+  function loadSlowIndex() {
+    if (!sIndexP) sIndexP = timeout(fetch("audio/index-slow.json?v=" + AUDIO_V), 12000, "índice lento")
+      .then(r => { if (!r.ok) throw new Error("índice lento: HTTP " + r.status); return r.json(); })
+      .then(j => { sIndex = j; return j; })
+      .catch(e => { note("ERROR " + (e && e.message || e)); sIndexP = null; return null; });
+    return sIndexP;
+  }
   function getPack(name) {
     if (!packs[name]) packs[name] = timeout(fetch("audio/" + name + "?v=" + AUDIO_V), 20000, "paquete " + name)
       .then(r => { if (!r.ok) throw new Error("paquete " + name + ": HTTP " + r.status); return r.arrayBuffer(); })
@@ -95,8 +104,13 @@
     } catch (e) { note("ERROR Web Audio: " + (e && (e.name || e.message) || e)); return false; }
   }
 
-  async function speakRecorded(text, r) {
-    const ent = rIndex && rIndex[text]; if (!ent) return false;
+  async function speakRecorded(text, r, slow) {
+    let ent = rIndex && rIndex[text]; if (!ent) return false;
+    if (slow) {
+      if (!sIndex) await Promise.race([loadSlowIndex(), new Promise(res => setTimeout(res, 4000))]);
+      if (sIndex && sIndex[text]) { ent = sIndex[text]; r = 0.9; }   /* clip lento: se reproduce tal cual */
+      else r = 0.68;                                                    /* sin clip lento: se estira */
+    }
     let buf; try { buf = await getPack(ent[0]); } catch (e) { return false; }
     const ok = await playElement(buf, ent, r);
     if (ok) return true;
@@ -177,12 +191,13 @@
 
   async function speak(text, opts) {
     opts = opts || {};
-    const r = opts.rate || rate();
+    const slow = !!(opts.slow || (window.Store && Store.state && Store.state.settings.slowAudio));
+    const r = opts.rate || (slow ? 0.7 : rate());
     if (!text) return false;
     if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 4000))]);
     for (const e of engines(opts.gender)) {
       if (e === "recorded" && !hasRec(text)) continue;
-      const ok = e === "recorded" ? await speakRecorded(text, r) : e === "browser" ? await speakBrowser(text, r, opts.gender) : await speakClaude(text, r);
+      const ok = e === "recorded" ? await speakRecorded(text, rate(), slow) : e === "browser" ? await speakBrowser(text, r, opts.gender) : await speakClaude(text, r);
       if (ok) { lastOk = e; note("OK: sonó con " + (e === "recorded" ? "audio grabado" : e === "browser" ? "voz del navegador" : "voz de Claude")); return true; }
       note("falló: " + e);
     }

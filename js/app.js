@@ -430,6 +430,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
     <div class="row" style="margin:8px 0 14px"><button class="small" id="sTest">Probar voz</button></div>
     <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sAuto" ${st.autoplay ? "checked" : ""} style="width:22px;height:22px"> Reproducir el audio automáticamente</label>
     <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sType" ${st.prodTyping ? "checked" : ""} style="width:22px;height:22px"> Escribir la respuesta en tarjetas de producción</label>
+    <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sSlow" ${st.slowAudio ? "checked" : ""} style="width:22px;height:22px"> Reproducir siempre despacio</label>
     <label class="row" style="gap:10px;font-weight:500"><input type="checkbox" id="sEar" ${st.listenFirst ? "checked" : ""} style="width:22px;height:22px"> Modo oído: en las tarjetas de reconocimiento, primero solo audio</label>
   </section>
   <section class="card">
@@ -456,6 +457,7 @@ ${Speech.audioBroken ? `<div class="soft" style="border:1.5px solid var(--warn);
     $("#sAuto").onchange = e => { st.autoplay = e.target.checked; save(); };
     $("#sType").onchange = e => { st.prodTyping = e.target.checked; save(); };
     $("#sEar").onchange = e => { st.listenFirst = e.target.checked; save(); };
+    $("#sSlow").onchange = e => { st.slowAudio = e.target.checked; save(); };
     $("#sExp").onclick = async () => {
       const data = JSON.stringify(Store.state);
       const box = $("#sBox"); box.hidden = false; box.value = data; box.select();

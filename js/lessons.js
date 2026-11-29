@@ -54,11 +54,11 @@ ${["A1", "A2", "B1"].map(L => `<h2 style="margin:22px 0 6px">${L}</h2><ul class=
       const e = exs[k]; phase = "q";
       box.innerHTML = `<div class="row" style="justify-content:space-between"><b>Ejercicio ${k + 1} de ${exs.length}</b><span class="muted">${score} aciertos</span></div>
         <div class="progress" style="margin:10px 0"><span style="width:${k / exs.length * 100}%"></span></div>
-        ${l.type === "listen" ? `<p class="ex-prompt">Escucha y escribe</p><button id="say">▶ Escuchar</button>${Speech.audioBroken || !Speech.hasTTS ? `<p class="warn" style="margin-top:8px">Sin audio en este dispositivo. Léela, pronúnciala en voz alta y escríbela: <b lang="de">${esc(e.q)}</b></p>` : ""}` : `<p class="ex-prompt">${esc(e.q)}</p><p class="muted">${esc(e.es)}</p>`}
+        ${l.type === "listen" ? `<p class="ex-prompt">Escucha y escribe</p><button id="say">▶ Escuchar</button> <button id="sayS">Lento</button>${Speech.audioBroken || !Speech.hasTTS ? `<p class="warn" style="margin-top:8px">Sin audio en este dispositivo. Léela, pronúnciala en voz alta y escríbela: <b lang="de">${esc(e.q)}</b></p>` : ""}` : `<p class="ex-prompt">${esc(e.q)}</p><p class="muted">${esc(e.es)}</p>`}
         <form class="typein" id="f" autocomplete="off" style="margin-top:12px"><input id="in" type="text" lang="de" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Respuesta"><button class="primary">Comprobar</button></form>
         ${App.umlautBar()}<div id="fb" style="margin-top:12px"></div>`;
       const inp = $("#in"); App.wireUmlauts(box, inp); inp.focus();
-      if (l.type === "listen") { $("#say").onclick = () => Speech.speak(e.q); Speech.speak(e.q); }
+      if (l.type === "listen") { $("#say").onclick = () => Speech.speak(e.q); $("#sayS").onclick = () => Speech.speak(e.q, { slow: true }); Speech.speak(e.q); }
       $("#f").onsubmit = ev => {
         ev.preventDefault();
         if (phase === "fb") { k++; return q(); }
@@ -70,9 +70,9 @@ ${["A1", "A2", "B1"].map(L => `<h2 style="margin:22px 0 6px">${L}</h2><ul class=
         $("#fb").innerHTML = `<div class="verdict ${V[0]}" style="text-align:left">${V[1]}</div>
           ${!okk && inp.value ? `<div class="diff" style="font-size:19px">${App.diffHtml(inp.value.trim(), v.exp)}</div>` : ""}
           <p style="margin:6px 0"><b>${esc(e.answers[0])}</b>${l.type === "listen" ? " · " + esc(e.es) : ""}</p>
-          <button class="small ghost" id="sayA">▶ Escuchar la frase</button>`;
+          <button class="small ghost" id="sayA">▶ Escuchar la frase</button> <button class="small ghost" id="sayAS">Lento</button>`;
         const full = l.type === "listen" ? e.q : e.q.includes("___") ? e.q.replace(/\s*\([^)]*\)\s*$/, "").replace(/→.*$/, "").replace("___", e.answers[0]).replace(/___/g, "") : e.answers[0];
-        $("#sayA").onclick = () => Speech.speak(full);
+        $("#sayA").onclick = () => Speech.speak(full); $("#sayAS").onclick = () => Speech.speak(full, { slow: true });
         inp.disabled = true; phase = "fb";
         const btn = $("#f button"); btn.textContent = k + 1 < exs.length ? "Siguiente" : "Terminar";
         inp.disabled = false; inp.readOnly = true; btn.focus();
@@ -187,13 +187,13 @@ ${["A1", "A2", "B1"].map(L => `<h2 style="margin:22px 0 6px">${L}</h2><ul class=
       playing = true; $("#play").textContent = "■ Parar";
       for (let k = i; k < flat.length && playing; k++) {
         cur = k; hi(k); App.activity("input");
-        const ok = await Speech.speak(flat[k], rate ? { rate } : undefined);
+        const ok = await Speech.speak(flat[k], rate ? { slow: true } : undefined);
         if (!ok) { App.toast("No hay voz alemana disponible en este navegador"); break; }
       }
       playing = false; hi(-1); $("#play").textContent = "▶ Escuchar todo";
     }
     $("#play").onclick = () => { if (playing) { playing = false; Speech.stop(); return; } playFrom(0); };
-    $("#slow").onclick = () => { playing = false; Speech.stop(); setTimeout(() => playFrom(Math.max(0, cur), 0.75), 50); };
+    $("#slow").onclick = () => { playing = false; Speech.stop(); setTimeout(() => playFrom(Math.max(0, cur), true), 50); };
     $("#hide").onchange = e => { rd.style.filter = e.target.checked ? "blur(7px)" : ""; };
     rd.addEventListener("click", e => {
       const sEl = e.target.closest(".sent"), sentence = sEl ? flat[+sEl.dataset.i] : "";
@@ -249,7 +249,7 @@ ${["A1", "A2", "B1"].map(L => `<h2 style="margin:22px 0 6px">${L}</h2><ul class=
       $("#back").onclick = e => { e.preventDefault(); App.render(); };
       const inp = $("#in"); App.wireUmlauts(main, inp); inp.focus();
       $("#p1").onclick = () => { Speech.speak(item.de); App.activity("input"); };
-      $("#p2").onclick = () => { Speech.speak(item.de, { rate: 0.7 }); App.activity("input"); };
+      $("#p2").onclick = () => { Speech.speak(item.de, { slow: true }); App.activity("input"); };
       setTimeout(() => Speech.speak(item.de), 250);
       $("#f").onsubmit = e => {
         e.preventDefault();

@@ -22,11 +22,13 @@
         <div class="card"><h2>${esc(c.title)}</h2><p>${esc(c.tip)}</p>
           <ul class="list">${c.pairs.map((p, i) => `<li style="display:flex;gap:8px;align-items:center;padding:8px 0;flex-wrap:wrap">
             <button class="small" data-s="${esc(p[0])}">▶ ${esc(p[0])}</button><span class="muted" style="min-width:90px">${esc(p[2])}</span>
-            <button class="small" data-s="${esc(p[1])}">▶ ${esc(p[1])}</button><span class="muted">${esc(p[3])}</span></li>`).join("")}</ul>
+            <button class="small" data-s="${esc(p[1])}">▶ ${esc(p[1])}</button><span class="muted">${esc(p[3])}</span>
+            <button class="small ghost" data-sl="${i}">Ambas lentas</button></li>`).join("")}</ul>
           <p class="muted" style="font-size:14px">Repite cada par en voz alta varias veces, exagerando la diferencia.</p></div>
         <div class="card" id="quiz"></div></div>`;
     $("#pb").onclick = e => { e.preventDefault(); App.sub.pron = null; App.render(); };
-    $$("[data-s]", pane).forEach(b => b.onclick = () => { Speech.speak(b.dataset.s, { rate: 0.85 }); App.activity("speak"); });
+    $$("[data-s]", pane).forEach(b => b.onclick = () => { Speech.speak(b.dataset.s); App.activity("speak"); });
+    $$("[data-sl]", pane).forEach(b => b.onclick = async () => { const p = c.pairs[+b.dataset.sl]; await Speech.speak(p[0], { slow: true }); await Speech.speak(p[1], { slow: true }); App.activity("speak"); });
     const quiz = $("#quiz");
     let round = 0, ok = 0; const N = 10;
     function intro() {
@@ -38,11 +40,11 @@
       const p = c.pairs[Math.floor(Math.random() * c.pairs.length)];
       const k = Math.random() < 0.5 ? 0 : 1;
       quiz.innerHTML = `<div class="row" style="justify-content:space-between"><b>Ronda ${round + 1} de ${N}</b><span class="muted">${ok} aciertos</span></div>
-        <div class="row" style="justify-content:center;margin:18px 0"><button class="primary" id="rp">▶ Escuchar otra vez</button></div>
+        <div class="row" style="justify-content:center;margin:18px 0"><button class="primary" id="rp">▶ Escuchar otra vez</button><button id="rpS">Lento</button></div>
         <div class="grades" style="grid-template-columns:1fr 1fr"><button data-k="0" style="font-size:20px">${esc(p[0])}<small>${esc(p[2])}</small></button><button data-k="1" style="font-size:20px">${esc(p[1])}<small>${esc(p[3])}</small></button></div>
         <div id="fb" style="margin-top:12px;text-align:center"></div>`;
-      const say = () => Speech.speak(p[k], { rate: 0.9 });
-      $("#rp").onclick = say; setTimeout(say, 200);
+      const say = () => Speech.speak(p[k]);
+      $("#rp").onclick = say; $("#rpS").onclick = () => Speech.speak(p[k], { slow: true }); setTimeout(say, 200);
       let answered = false;
       $$("[data-k]", quiz).forEach(b => b.onclick = () => {
         if (answered) return; answered = true; App.activity("speak");
@@ -50,7 +52,7 @@
         b.style.borderColor = right ? "var(--ok)" : "var(--bad)"; b.style.color = right ? "var(--ok)" : "var(--bad)";
         $("#fb").innerHTML = `<div class="verdict ${right ? "ok" : "bad"}">${right ? "Correcto" : "Era «" + esc(p[k]) + "»"}</div>
           <div class="row" style="justify-content:center;margin-top:8px"><button class="small" data-s2="${esc(p[0])}">▶ ${esc(p[0])}</button><button class="small" data-s2="${esc(p[1])}">▶ ${esc(p[1])}</button><button class="primary small" id="nx">Siguiente</button></div>`;
-        $$("[data-s2]", quiz).forEach(x => x.onclick = () => Speech.speak(x.dataset.s2, { rate: 0.85 }));
+        $$("[data-s2]", quiz).forEach(x => x.onclick = () => Speech.speak(x.dataset.s2, { slow: true }));
         round++; $("#nx").onclick = next; $("#nx").focus();
       });
     }

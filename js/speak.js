@@ -57,7 +57,7 @@ ${App.umlautBar()}
 
     function paint() {
       chat.innerHTML = hist.map((m, i) => {
-        if (m.role === "ai") return `<div class="msg ai"><div lang="de" data-sent="${i}">${App.wordsHtml(m.text)}</div>${m.es ? `<div class="tr" hidden data-tr="${i}">${esc(m.es)}</div>` : ""}<div class="acts"><button class="ghost" data-say="${i}">▶ Escuchar</button>${m.es ? `<button class="ghost" data-show="${i}">Traducir</button>` : ""}</div></div>`;
+        if (m.role === "ai") return `<div class="msg ai"><div lang="de" data-sent="${i}">${App.wordsHtml(m.text)}</div>${m.es ? `<div class="tr" hidden data-tr="${i}">${esc(m.es)}</div>` : ""}<div class="acts"><button class="ghost" data-say="${i}">▶ Escuchar</button><button class="ghost" data-sayslow="${i}">Lento</button>${m.es ? `<button class="ghost" data-show="${i}">Traducir</button>` : ""}</div></div>`;
         if (m.role === "me") return `<div class="msg me" lang="de">${esc(m.text)}</div>`;
         if (m.role === "corr") return `<div class="corr ${m.ok ? "good" : ""}">${m.ok ? "<b>Correcto.</b> " : `<b>Mejor así:</b> <span lang="de">${esc(m.fixed)}</span><br>`}${esc(m.why || "")}${!m.ok && m.fixed ? `<div class="row" style="gap:6px;margin-top:6px"><button class="small ghost" data-fsay="${i}">▶</button><button class="small ghost" data-fsave="${i}">Guardar como tarjeta</button></div>` : ""}</div>`;
         if (m.role === "wait") return `<div class="msg ai muted">Escribiendo…</div>`;
@@ -66,6 +66,7 @@ ${App.umlautBar()}
       }).join("");
       chat.scrollTop = chat.scrollHeight;
       $$("[data-say]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.say].text, { gender: sc.g }));
+      $$("[data-sayslow]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.sayslow].text, { gender: sc.g, slow: true }));
       $$("[data-show]", chat).forEach(b => b.onclick = () => { const t = $(`[data-tr="${b.dataset.show}"]`, chat); t.hidden = !t.hidden; });
       $$("[data-fsay]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.fsay].fixed));
       $$("[data-fsave]", chat).forEach(b => b.onclick = () => { const m = hist[+b.dataset.fsave]; App.saveSentence({ de: m.fixed, es: m.fixedEs || "", source: "Tutor: " + sc.title }); });
@@ -185,7 +186,7 @@ Texto del alumno:
         <div class="row" style="justify-content:center"><button class="ghost" id="nx">Otra frase</button><button class="ghost" id="ok">Hecha (+1)</button></div></div>
         <p class="kbd">Técnica: escucha una vez, luego repite en voz alta a la vez que el audio, imitando ritmo y entonación. ${Speech.canDictate() ? "Al grabar, se compara lo reconocido con la frase." : ""}</p></div>`;
       $("#p1").onclick = () => { Speech.speak(item.ex); App.activity("speak"); };
-      $("#p2").onclick = () => { Speech.speak(item.ex, { rate: 0.7 }); App.activity("speak"); };
+      $("#p2").onclick = () => { Speech.speak(item.ex, { slow: true }); App.activity("speak"); };
       $("#nx").onclick = () => { item = pool[Math.floor(Math.random() * pool.length)]; paint(); };
       $("#ok").onclick = () => { st.shadow.done = (st.shadow.done || 0) + 1; Store.touch("meta"); App.activity("speak"); item = pool[Math.floor(Math.random() * pool.length)]; paint(); App.toast("Frases practicadas: " + st.shadow.done); };
       const rec = $("#rec");
