@@ -41,11 +41,11 @@ js/data/              vocabulario, gramática, textos, pronunciación y recursos
 
 ## Audio
 
-Todas las palabras, ejemplos, lecturas, ejercicios y pares de pronunciación tienen audio grabado (4.289 clips, 32 MB en `audio/`), generado con [Piper](https://github.com/rhasspy/piper) y la voz alemana Thorsten (licencia CC0). Así suena en cualquier dispositivo, sin depender de las voces del sistema. Lo que no está grabado (respuestas del tutor, frases propias) usa la voz de Claude o la del navegador.
+Todas las palabras, ejemplos, lecturas, ejercicios y pares de pronunciación tienen audio grabado (4.289 clips, 32 MB en `audio/`), generado con [Piper](https://github.com/rhasspy/piper): voz masculina Thorsten y, para los personajes femeninos de los diálogos y las cartas, voz femenina Kerstin (ambas con licencia CC0). Así suena en cualquier dispositivo, sin depender de las voces del sistema. Lo que no está grabado (respuestas del tutor, frases propias) usa la voz de Claude o la del navegador.
 
 Para regenerarlo tras cambiar el contenido:
 
 ```
 node tools/extract_audio_lines.js lines.json
-python3 tools/gen_audio.py lines.json de_DE-thorsten-medium.onnx
+python3 tools/gen_audio.py lines.json de_DE-thorsten-medium.onnx de_DE-kerstin-low.onnx
 ```
