@@ -27,7 +27,7 @@
      Los clips están agrupados en paquetes MP3; index.json da paquete, inicio y longitud. */
   let rIndex = null, rIndexP = null, rEl = null, unlocked = false, actx = null;
   const packs = {};
-  const AUDIO_V = "3"; /* subir al regenerar el audio, para no mezclar paquetes en caché */
+  const AUDIO_V = "4"; /* subir al regenerar el audio, para no mezclar paquetes en caché */
   /* Registro de diagnóstico: qué se ha intentado y qué ha fallado. */
   const diag = [];
   function note(msg) { diag.push(new Date().toLocaleTimeString("es-ES") + " " + msg); if (diag.length > 12) diag.shift(); }
@@ -58,7 +58,9 @@
   }
   function prefetch() {
     const lv = ((window.Store && Store.state && Store.state.settings.level) || "A1").toLowerCase();
-    ["w-" + lv + "-1.mp3", "e-" + lv + "-1.mp3"].forEach(n => getPack(n).catch(() => { }));
+    /* Precarga el primer paquete de palabras y de ejemplos del nivel, sea cual sea su prefijo. */
+    const names = new Set(Object.values(rIndex || {}).map(v => v[0]));
+    names.forEach(n => { if (new RegExp("(^|-)(w|e)-" + lv + "-1\\.mp3$").test(n)) getPack(n).catch(() => { }); });
   }
   function audioEl() {
     if (!rEl) { rEl = new Audio(); rEl.preload = "auto"; try { rEl.preservesPitch = true; } catch (e) { } }
@@ -127,7 +129,7 @@
       let playing = false;
       a.onplaying = () => { playing = true; };
       try {
-        /* El audio grabado ya está un 10 % más lento que la voz original: con la velocidad por
+        /* El audio grabado ya viene generado a la velocidad adecuada: con la velocidad por
            defecto (0,9) se reproduce tal cual, sin estirarlo (estirar lo emborrona). */
         const pr = Math.abs(r - 0.9) < 0.01 ? 1 : Math.min(1.5, Math.max(0.5, r / 0.9));
         a.pause(); a.src = url; a.playbackRate = pr;
@@ -192,7 +194,8 @@
   async function speak(text, opts) {
     opts = opts || {};
     const slow = !!(opts.slow || (window.Store && Store.state && Store.state.settings.slowAudio));
-    const r = opts.rate || (slow ? 0.7 : rate());
+    /* Voces sin grabar (tutor, frases propias): normal un poco más lenta que la voz original y lenta bastante más. */
+    const r = opts.rate || (slow ? 0.6 : rate() * 0.85);
     if (!text) return false;
     if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 4000))]);
     for (const e of engines(opts.gender)) {
