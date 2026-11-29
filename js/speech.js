@@ -27,7 +27,7 @@
      Los clips están agrupados en paquetes MP3; index.json da paquete, inicio y longitud. */
   let rIndex = null, rIndexP = null, rEl = null, unlocked = false, actx = null;
   const packs = {};
-  const AUDIO_V = "2"; /* subir al regenerar el audio, para no mezclar paquetes en caché */
+  const AUDIO_V = "3"; /* subir al regenerar el audio, para no mezclar paquetes en caché */
   /* Registro de diagnóstico: qué se ha intentado y qué ha fallado. */
   const diag = [];
   function note(msg) { diag.push(new Date().toLocaleTimeString("es-ES") + " " + msg); if (diag.length > 12) diag.shift(); }
@@ -100,7 +100,7 @@
     let buf; try { buf = await getPack(ent[0]); } catch (e) { return false; }
     const ok = await playElement(buf, ent, r);
     if (ok) return true;
-    return playWebAudio(buf.slice(ent[1], ent[1] + ent[2]), r);
+    return playWebAudio(buf.slice(ent[1], ent[1] + ent[2]), Math.abs(r - 0.9) < 0.01 ? 1 : r / 0.9);
   }
 
   function playElement(buf, ent, r) {
@@ -113,7 +113,10 @@
       let playing = false;
       a.onplaying = () => { playing = true; };
       try {
-        a.pause(); a.src = url; a.playbackRate = Math.min(1.5, Math.max(0.5, r));
+        /* El audio grabado ya está un 10 % más lento que la voz original: con la velocidad por
+           defecto (0,9) se reproduce tal cual, sin estirarlo (estirar lo emborrona). */
+        const pr = Math.abs(r - 0.9) < 0.01 ? 1 : Math.min(1.5, Math.max(0.5, r / 0.9));
+        a.pause(); a.src = url; a.playbackRate = pr;
         const p = a.play();
         if (p && p.catch) p.catch(err => { if (err && err.name === "AbortError") return fin(true); note("ERROR <audio>: " + (err && err.name)); fin(false); });
       } catch (e) { note("ERROR <audio>: " + (e && e.name)); fin(false); }

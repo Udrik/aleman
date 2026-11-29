@@ -1,7 +1,7 @@
 """Genera el audio grabado de la app con Piper (voz alemana Thorsten, CC0).
 Agrupa los MP3 en paquetes de ~1,5 MB y crea un índice texto -> (paquete, inicio, longitud)."""
 import io, json, os, subprocess, sys, wave, time
-from piper import PiperVoice
+from piper import PiperVoice, SynthesisConfig
 
 # Uso: node tools/extract_audio_lines.js lines.json && python3 tools/gen_audio.py lines.json de_DE-thorsten-high.onnx de_DE-kerstin-low.onnx [carpeta_salida]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,12 +15,14 @@ voices = {'m': PiperVoice.load(sys.argv[2]), 'f': PiperVoice.load(sys.argv[3])}
 def mp3(text, v='m'):
     b = io.BytesIO()
     with wave.open(b, 'wb') as w:
-        voices[v].synthesize_wav(text, w)
-    # Piper normaliza cada frase al máximo (0 dBFS); se baja 6 dB para que el MP3 no se recorte
-    # y se quita el ruido grave. 64 kbps evita los artefactos de compresión.
+        # 10 % más lenta que la voz original: más clara para estudiantes, sin estirar el audio después
+        voices[v].synthesize_wav(text, w, syn_config=SynthesisConfig(length_scale=1.1))
+    # Piper genera una voz con mucho grave y poca presencia, y normalizada al máximo (0 dBFS).
+    # Ecualización para claridad (menos graves, +4 dB en 3,2 kHz, +2 dB en 7 kHz) y limitador
+    # a -6 dBFS para que el MP3 no se recorte. 96 kbps.
     r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'wav', '-i', 'pipe:0',
-                        '-af', 'highpass=f=70,volume=-6dB', '-ac', '1', '-ar', '22050',
-                        '-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3', 'pipe:1'],
+                        '-af', 'highpass=f=90,equalizer=f=200:t=q:w=1:g=-3,equalizer=f=3200:t=q:w=1:g=4,equalizer=f=7000:t=q:w=1:g=2,volume=-3dB,alimiter=limit=0.5:level=false', '-ac', '1', '-ar', '22050',
+                        '-c:a', 'libmp3lame', '-b:a', '96k', '-f', 'mp3', 'pipe:1'],
                        input=b.getvalue(), capture_output=True, check=True)
     return r.stdout
 
