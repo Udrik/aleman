@@ -27,6 +27,7 @@
      Los clips están agrupados en paquetes MP3; index.json da paquete, inicio y longitud. */
   let rIndex = null, rIndexP = null, rEl = null, unlocked = false, actx = null;
   const packs = {};
+  const AUDIO_V = "2"; /* subir al regenerar el audio, para no mezclar paquetes en caché */
   /* Registro de diagnóstico: qué se ha intentado y qué ha fallado. */
   const diag = [];
   function note(msg) { diag.push(new Date().toLocaleTimeString("es-ES") + " " + msg); if (diag.length > 12) diag.shift(); }
@@ -34,14 +35,14 @@
     return Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(label + ": sin respuesta en " + Math.round(ms / 1000) + " s")), ms))]);
   }
   function loadIndex() {
-    if (!rIndexP) rIndexP = timeout(fetch("audio/index.json"), 12000, "índice de audio")
+    if (!rIndexP) rIndexP = timeout(fetch("audio/index.json?v=" + AUDIO_V), 12000, "índice de audio")
       .then(r => { if (!r.ok) throw new Error("índice de audio: HTTP " + r.status); return r.json(); })
       .then(j => { rIndex = j; note("índice de audio cargado (" + Object.keys(j).length + " clips)"); notify(); prefetch(); return j; })
       .catch(e => { note("ERROR " + (e && e.message || e)); rIndexP = null; return null; });
     return rIndexP;
   }
   function getPack(name) {
-    if (!packs[name]) packs[name] = timeout(fetch("audio/" + name), 20000, "paquete " + name)
+    if (!packs[name]) packs[name] = timeout(fetch("audio/" + name + "?v=" + AUDIO_V), 20000, "paquete " + name)
       .then(r => { if (!r.ok) throw new Error("paquete " + name + ": HTTP " + r.status); return r.arrayBuffer(); })
       .catch(e => { delete packs[name]; note("ERROR " + (e && e.message || e)); throw e; });
     return packs[name];
