@@ -65,7 +65,7 @@ ${App.umlautBar()}
         return "";
       }).join("");
       chat.scrollTop = chat.scrollHeight;
-      $$("[data-say]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.say].text));
+      $$("[data-say]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.say].text, { gender: sc.g }));
       $$("[data-show]", chat).forEach(b => b.onclick = () => { const t = $(`[data-tr="${b.dataset.show}"]`, chat); t.hidden = !t.hidden; });
       $$("[data-fsay]", chat).forEach(b => b.onclick = () => Speech.speak(hist[+b.dataset.fsay].fixed));
       $$("[data-fsave]", chat).forEach(b => b.onclick = () => { const m = hist[+b.dataset.fsave]; App.saveSentence({ de: m.fixed, es: m.fixedEs || "", source: "Tutor: " + sc.title }); });
@@ -97,7 +97,7 @@ Devuelve SOLO un objeto JSON válido, sin texto adicional:
         if (j && j.reply) {
           hist.push({ role: "corr", ok: !!j.ok && !j.fixed, fixed: String(j.fixed || ""), fixedEs: String(j.fixed_es || ""), why: String(j.why || "") });
           hist.push({ role: "ai", text: String(j.reply), es: String(j.reply_es || "") });
-          if (Store.state.settings.autoplay) Speech.speak(String(j.reply));
+          if (Store.state.settings.autoplay) Speech.speak(String(j.reply), { gender: sc.g });
         } else {
           hist.push({ role: "ai", text: String(out || "").slice(0, 800), es: "" });
         }

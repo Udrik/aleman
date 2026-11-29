@@ -10,7 +10,7 @@ const out = []; const seen = new Set();
 const add = (t, group, v) => { t = String(t || '').trim(); if (t && !seen.has(t)) { seen.add(t); out.push({ t, g: group, v: v || 'm' }); } };
 // Personajes femeninos de los diálogos y textos escritos por mujeres.
 const FEMALE_SPEAKERS = ['Kellnerin', 'Anna', 'Ärztin', 'Angestellte'];
-const FEMALE_TEXTS = ['t13', 't16'];
+const FEMALE_TEXTS = ['t13', 't15', 't16'];
 const LV = ['A1', 'A2', 'B1'];
 for (const blk of window.DATA_VOCAB.sort((a, b) => LV.indexOf(a.level) - LV.indexOf(b.level))) {
   for (const line of blk.raw.split('\n')) {

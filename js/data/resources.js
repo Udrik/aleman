@@ -109,16 +109,16 @@ window.DATA_EVIDENCE = [
 
 /* Escenarios del tutor de conversación con IA. */
 window.DATA_SCENARIOS = [
-  { id: "libre", level: "A1+", title: "Conversación libre", role: "un amigo alemán simpático y paciente", start: "Hallo! Wie geht's dir heute?" },
-  { id: "presentarse", level: "A1", title: "Presentarte", role: "una persona que acabas de conocer en un curso", start: "Hallo! Ich bin Lena. Und wer bist du?" },
-  { id: "cafe", level: "A1", title: "Pedir en un café", role: "camarero de un café en Berlín", start: "Guten Tag! Was darf ich Ihnen bringen?" },
-  { id: "compras", level: "A1", title: "De compras", role: "dependienta de una tienda de ropa", start: "Hallo! Kann ich Ihnen helfen?" },
-  { id: "camino", level: "A1", title: "Preguntar el camino", role: "un transeúnte en Múnich", start: "Ja, bitte? Suchen Sie etwas?" },
-  { id: "medico", level: "A2", title: "En el médico", role: "médica de cabecera", start: "Guten Morgen! Was fehlt Ihnen denn?" },
-  { id: "piso", level: "A2", title: "Visitar un piso", role: "casero que enseña un piso de alquiler", start: "Herzlich willkommen! Das ist die Wohnung. Haben Sie Fragen?" },
-  { id: "tren", level: "A2", title: "Billetes de tren", role: "empleado de la taquilla de Deutsche Bahn", start: "Guten Tag, wohin möchten Sie fahren?" },
-  { id: "fin", level: "A2", title: "Contar tu fin de semana", role: "una compañera de trabajo en la pausa del café", start: "Na, wie war dein Wochenende? Hast du etwas Schönes gemacht?" },
-  { id: "entrevista", level: "B1", title: "Entrevista de trabajo", role: "responsable de recursos humanos de una empresa alemana", start: "Guten Tag, schön, dass Sie da sind. Erzählen Sie doch bitte etwas über sich." },
-  { id: "queja", level: "B1", title: "Poner una reclamación", role: "empleado de atención al cliente de una tienda online", start: "Kundenservice, guten Tag. Wie kann ich Ihnen helfen?" },
-  { id: "debate", level: "B1", title: "Debatir una opinión", role: "un amigo que defiende la opinión contraria a la tuya", start: "Ich finde, man sollte in der Stadt keine Autos mehr erlauben. Was meinst du?" }
+  { id: "libre", g: "m", level: "A1+", title: "Conversación libre", role: "un amigo alemán simpático y paciente", start: "Hallo! Wie geht's dir heute?" },
+  { id: "presentarse", g: "f", level: "A1", title: "Presentarte", role: "una persona que acabas de conocer en un curso", start: "Hallo! Ich bin Lena. Und wer bist du?" },
+  { id: "cafe", g: "m", level: "A1", title: "Pedir en un café", role: "camarero de un café en Berlín", start: "Guten Tag! Was darf ich Ihnen bringen?" },
+  { id: "compras", g: "f", level: "A1", title: "De compras", role: "dependienta de una tienda de ropa", start: "Hallo! Kann ich Ihnen helfen?" },
+  { id: "camino", g: "m", level: "A1", title: "Preguntar el camino", role: "un transeúnte (hombre) en Múnich", start: "Ja, bitte? Suchen Sie etwas?" },
+  { id: "medico", g: "f", level: "A2", title: "En el médico", role: "médica de cabecera", start: "Guten Morgen! Was fehlt Ihnen denn?" },
+  { id: "piso", g: "m", level: "A2", title: "Visitar un piso", role: "casero que enseña un piso de alquiler", start: "Herzlich willkommen! Das ist die Wohnung. Haben Sie Fragen?" },
+  { id: "tren", g: "m", level: "A2", title: "Billetes de tren", role: "empleado de la taquilla de Deutsche Bahn", start: "Guten Tag, wohin möchten Sie fahren?" },
+  { id: "fin", g: "f", level: "A2", title: "Contar tu fin de semana", role: "una compañera de trabajo en la pausa del café", start: "Na, wie war dein Wochenende? Hast du etwas Schönes gemacht?" },
+  { id: "entrevista", g: "f", level: "B1", title: "Entrevista de trabajo", role: "la responsable de recursos humanos de una empresa alemana (mujer)", start: "Guten Tag, schön, dass Sie da sind. Erzählen Sie doch bitte etwas über sich." },
+  { id: "queja", g: "m", level: "B1", title: "Poner una reclamación", role: "empleado de atención al cliente de una tienda online", start: "Kundenservice, guten Tag. Wie kann ich Ihnen helfen?" },
+  { id: "debate", g: "m", level: "B1", title: "Debatir una opinión", role: "un amigo que defiende la opinión contraria a la tuya", start: "Ich finde, man sollte in der Stadt keine Autos mehr erlauben. Was meinst du?" }
 ];

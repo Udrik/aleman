@@ -8,13 +8,16 @@
   const notify = () => subs.forEach(f => { try { f(); } catch (e) { } });
 
   /* ---------- Síntesis de voz ---------- */
-  function browserVoice() {
+  const FEM = /\b(anna|helena|petra|hedda|katja|amala|louisa|vicki|marlene|sandy|shelley|grandma|seraphina|elke|gisela|ingrid|katharina|klarissa|maja|tanja|google deutsch)\b/i;
+  const MAS = /\b(markus|yannick|martin|stefan|conrad|killian|hans|grandpa|reed|rocko|eddy|bernd|christoph|kasper|ralf|florian|jonas|kai)\b/i;
+  /* gender: "f" o "m" para elegir una voz que coincida con quien habla; null si no hay ninguna de ese género. */
+  function browserVoice(gender) {
     if (!("speechSynthesis" in window)) return null;
     const vs = window.speechSynthesis.getVoices() || [];
-    const de = vs.filter(v => /^de(-|_|$)/i.test(v.lang));
+    let de = vs.filter(v => /^de(-|_|$)/i.test(v.lang));
+    if (gender) de = de.filter(v => (gender === "f" ? FEM : MAS).test(v.name));
     if (!de.length) return null;
-    const pref = de.find(v => /google|premium|enhanced|natural|neural/i.test(v.name)) || de.find(v => /de-DE/i.test(v.lang)) || de[0];
-    return pref;
+    return de.find(v => /premium|enhanced|natural|neural/i.test(v.name)) || de.find(v => /de-DE/i.test(v.lang)) || de[0];
   }
   if ("speechSynthesis" in window) {
     try { window.speechSynthesis.onvoiceschanged = notify; window.speechSynthesis.getVoices(); } catch (e) { }
@@ -123,10 +126,11 @@
   let failNotified = false, lastOk = null;
 
   /* Orden de preferencia de motores para esta llamada. */
-  function engines() {
+  function engines(gender) {
     const pref = (window.Store && Store.state && Store.state.settings.ttsEngine) || "auto";
     const list = [];
     const add = e => { if (e && !list.includes(e)) list.push(e); };
+    if (gender && browserVoice(gender)) add("browser");   /* voz del género de quien habla */
     if (pref === "auto" || pref === "recorded") add(rIndex && "recorded");
     if (pref === "claude") add(claudeTts && "claude");
     if (pref === "browser") add(hasSynth() && "browser");
@@ -139,7 +143,7 @@
 
   function rate() { return (window.Store && Store.state && Store.state.settings.ttsRate) || 0.9; }
 
-  function speakBrowser(text, r) {
+  function speakBrowser(text, r, gender) {
     return new Promise(res => {
       let started = false, done = false;
       const finish = ok => { if (!done) { done = true; res(ok); } };
@@ -147,7 +151,7 @@
         const ss = window.speechSynthesis;
         ss.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        const v = browserVoice(); if (v) u.voice = v;
+        const v = (gender && browserVoice(gender)) || browserVoice(); if (v) u.voice = v;
         u.lang = (v && v.lang) || "de-DE"; u.rate = r;
         u.onstart = () => { started = true; };
         u.onend = () => finish(true);
@@ -172,9 +176,9 @@
     const r = opts.rate || rate();
     if (!text) return false;
     if (!rIndex) await Promise.race([loadIndex(), new Promise(res => setTimeout(res, 4000))]);
-    for (const e of engines()) {
+    for (const e of engines(opts.gender)) {
       if (e === "recorded" && !hasRec(text)) continue;
-      const ok = e === "recorded" ? await speakRecorded(text, r) : e === "browser" ? await speakBrowser(text, r) : await speakClaude(text, r);
+      const ok = e === "recorded" ? await speakRecorded(text, r) : e === "browser" ? await speakBrowser(text, r, opts.gender) : await speakClaude(text, r);
       if (ok) { lastOk = e; note("OK: sonó con " + (e === "recorded" ? "audio grabado" : e === "browser" ? "voz del navegador" : "voz de Claude")); return true; }
       note("falló: " + e);
     }
