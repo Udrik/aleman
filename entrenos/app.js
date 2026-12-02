@@ -1,7 +1,7 @@
 /* Entrenos y macros: registro de entrenamientos, comidas y peso. Datos en localStorage. */
 "use strict";
 const KEY = "entrenos-macros-v1";
-const VERSION = 5;
+const VERSION = 6;
 const MEALS = ["Desayuno", "Comida", "Merienda", "Cena"];
 const DEF_EX = ["Sentadilla", "Press de banca", "Peso muerto", "Press militar", "Dominadas", "Remo con barra", "Hip thrust", "Prensa", "Curl de bíceps", "Extensión de tríceps", "Elevaciones laterales", "Zancadas"];
 
@@ -90,10 +90,11 @@ function lastSetsFor(name, excludeId) {
 }
 function vEntrenos() {
   const list = sorted(), seen = new Set();
-  const reps = list.filter(s => { const k = (s.name || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+  const hid = S.hiddenRepeats || [];
+  const reps = list.filter(s => { const k = (s.name || "").trim().toLowerCase(); if (!k || seen.has(k) || hid.includes(k)) return false; seen.add(k); return true; }).slice(0, 8);
   return `<h1 class="title">Entrenos</h1>
   <button class="cta" data-a="newS">${I.plus}Nuevo entreno</button>
-  ${reps.length ? `<div class="sec">Repetir entreno</div><div class="group">${reps.map(s => `<button class="cell" data-a="repeatS" data-id="${s.id}"><span class="rep-ic">${I.repeat}</span><span class="grow"><span class="c-t">${esc(s.name)}</span><span class="c-s">Último: ${fmtD(s.date)}</span></span>${I.chev}</button>`).join("")}</div><p class="foot">Empieza un entreno nuevo con los mismos ejercicios, kg y repeticiones que la última vez.</p>` : ""}
+  ${reps.length ? `<div class="sec">Repetir entreno</div><div class="group">${reps.map(s => `<button class="cell" data-a="repeatS" data-lp="hideRep" data-id="${s.id}"><span class="rep-ic">${I.repeat}</span><span class="grow"><span class="c-t">${esc(s.name)}</span><span class="c-s">Último: ${fmtD(s.date)}</span></span>${I.chev}</button>`).join("")}</div><p class="foot">Empieza un entreno nuevo con los mismos ejercicios, kg y repeticiones que la última vez.</p>` : ""}
   ${list.length ? `<div class="sec">Historial</div><div class="group">${list.map(s => `<button class="cell" data-a="editS" data-id="${s.id}"><span class="grow"><span class="c-t">${esc(s.name || "Entreno")}</span><span class="c-s">${fmtD(s.date)}</span></span>${I.chev}</button>`).join("")}</div>`
     : `<div class="empty">Tus entrenos aparecerán aquí.</div>`}`;
 }
@@ -304,6 +305,30 @@ function manage(kind) {
 }
 
 /* ---------- eventos ---------- */
+/* mantener pulsado */
+let lpT = null, lpFired = false, lpXY = null, lpUntil = 0;
+document.addEventListener("touchstart", e => {
+  const el = e.target.closest("[data-lp]"); if (!el) return;
+  lpFired = false; lpXY = [e.touches[0].clientX, e.touches[0].clientY];
+  lpT = setTimeout(() => { lpFired = true; el.classList.remove("pressing"); if (navigator.vibrate) navigator.vibrate(10); longPress(el); }, 500);
+  el.classList.add("pressing");
+}, { passive: true });
+const lpCancel = () => { clearTimeout(lpT); if (lpFired) { lpFired = false; lpUntil = Date.now() + 350; } document.querySelectorAll(".pressing").forEach(x => x.classList.remove("pressing")); };
+document.addEventListener("touchmove", e => { if (lpXY && Math.hypot(e.touches[0].clientX - lpXY[0], e.touches[0].clientY - lpXY[1]) > 10) lpCancel(); }, { passive: true });
+document.addEventListener("touchend", lpCancel);
+document.addEventListener("touchcancel", lpCancel);
+document.addEventListener("contextmenu", e => { const el = e.target.closest("[data-lp]"); if (!el) return; e.preventDefault(); if (!lpFired && !lpT_active()) longPress(el); });
+const lpT_active = () => document.querySelector(".pressing") || lpFired;
+document.addEventListener("click", e => { if (Date.now() < lpUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+async function longPress(el) {
+  if (el.dataset.lp === "hideRep") {
+    const src = S.sessions.find(x => x.id === el.dataset.id); if (!src) return;
+    if (await ask(`«${src.name}» dejará de aparecer en Repetir entreno. Tus entrenos guardados no se borran.`, "Quitar de Repetir entreno")) {
+      (S.hiddenRepeats = S.hiddenRepeats || []).push(src.name.trim().toLowerCase()); save(); render();
+    }
+  }
+}
+
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-a]"); if (!b || b.tagName === "SELECT" || b.closest(".modal")) return;
   const a = b.dataset.a, A = S.active, i = +b.dataset.i;
@@ -324,6 +349,7 @@ document.addEventListener("click", async e => {
       if (!A.ex.length) { render(); return toast("Añade al menos una serie"); }
       A.ex.forEach(x => x.sets.forEach(s => { s.kg = num(s.kg); s.reps = num(s.reps); }));
       const { isNew, dur, notes, ...s } = A;
+      if (S.hiddenRepeats) S.hiddenRepeats = S.hiddenRepeats.filter(n => n !== (s.name || "").trim().toLowerCase());
       if (!s.name.trim()) s.name = "Entreno";
       const k = S.sessions.findIndex(x => x.id === s.id); if (k >= 0) S.sessions[k] = s; else S.sessions.push(s);
       S.active = null; save(); render(); scrollTo(0, 0); toast("Entreno guardado"); break;

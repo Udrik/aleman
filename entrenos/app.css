@@ -157,3 +157,5 @@ svg.chart .gl{stroke:var(--sep);stroke-dasharray:3 4}
 .del-b+.del-b{margin-top:12px}
 .rep-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:rgba(200,245,80,.14);color:var(--acc);flex:none}
 .rep-ic svg{width:18px;height:18px}
+[data-lp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cell.pressing{background:var(--g2);transition:background .5s}
