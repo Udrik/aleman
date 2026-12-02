@@ -1,6 +1,7 @@
 /* Entrenos y macros: registro de entrenamientos, comidas y peso. Datos en localStorage. */
 "use strict";
 const KEY = "entrenos-macros-v1";
+const VERSION = 5;
 const MEALS = ["Desayuno", "Comida", "Merienda", "Cena"];
 const DEF_EX = ["Sentadilla", "Press de banca", "Peso muerto", "Press militar", "Dominadas", "Remo con barra", "Hip thrust", "Prensa", "Curl de bíceps", "Extensión de tríceps", "Elevaciones laterales", "Zancadas"];
 
@@ -39,6 +40,7 @@ const I = {
   right: `<svg viewBox="0 0 24 24" class="ic"><path d="M9 6l6 6-6 6"/></svg>`,
   trash: `<svg viewBox="0 0 24 24" class="ic"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`,
   minus: `<svg viewBox="0 0 24 24" class="ic"><path d="M6 12h12"/></svg>`,
+  repeat: `<svg viewBox="0 0 24 24" class="ic"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>`,
   search: `<svg viewBox="0 0 24 24" class="ic"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
 };
 
@@ -87,9 +89,11 @@ function lastSetsFor(name, excludeId) {
   return null;
 }
 function vEntrenos() {
-  const list = sorted();
+  const list = sorted(), seen = new Set();
+  const reps = list.filter(s => { const k = (s.name || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   return `<h1 class="title">Entrenos</h1>
   <button class="cta" data-a="newS">${I.plus}Nuevo entreno</button>
+  ${reps.length ? `<div class="sec">Repetir entreno</div><div class="group">${reps.map(s => `<button class="cell" data-a="repeatS" data-id="${s.id}"><span class="rep-ic">${I.repeat}</span><span class="grow"><span class="c-t">${esc(s.name)}</span><span class="c-s">Último: ${fmtD(s.date)}</span></span>${I.chev}</button>`).join("")}</div><p class="foot">Empieza un entreno nuevo con los mismos ejercicios, kg y repeticiones que la última vez.</p>` : ""}
   ${list.length ? `<div class="sec">Historial</div><div class="group">${list.map(s => `<button class="cell" data-a="editS" data-id="${s.id}"><span class="grow"><span class="c-t">${esc(s.name || "Entreno")}</span><span class="c-s">${fmtD(s.date)}</span></span>${I.chev}</button>`).join("")}</div>`
     : `<div class="empty">Tus entrenos aparecerán aquí.</div>`}`;
 }
@@ -106,7 +110,7 @@ function vEditor() {
       </div><button class="link-b" data-a="addSet" data-i="${i}">${I.plus}Añadir serie</button></div>`;
   }).join("")}
   <button class="cta ghost" data-a="pickEx">${I.plus}Añadir ejercicio</button>
-  ${a.isNew ? "" : `<button class="del-b" data-a="delS">Eliminar entreno</button>`}`;
+  ${a.isNew ? "" : `<button class="del-b acc" data-a="repeatS" data-id="${a.id}">Repetir hoy</button><button class="del-b" data-a="delS">Eliminar entreno</button>`}`;
 }
 function exPicker() {
   const m = openModal(`<div class="navbar"><button class="nb-l" data-x>Cancelar</button><span class="nb-t">Ejercicio</span><span class="nb-r"></span></div>
@@ -270,7 +274,7 @@ function vAjustes() {
   <div class="sec">Copia de seguridad</div>
   <div class="group"><button class="cell" data-a="export"><span class="grow c-t acc">Exportar datos</span></button>
     <label class="cell"><span class="grow c-t acc">Importar datos</span><input type="file" accept="application/json,.json" id="imp" hidden></label></div>
-  <p class="foot">Los datos se guardan solo en este dispositivo.</p>
+  <p class="foot">Los datos se guardan solo en este dispositivo. Versión ${VERSION}.</p>
   <div class="group"><button class="cell" data-a="wipe"><span class="grow c-t red">Borrar todos los datos</span></button></div>`;
 }
 function tCheck(k, kcal) { return Math.abs(k - kcal) > 50 ? `Tus macros suman ${fmtN(k)} kcal, ${fmtN(Math.abs(k - kcal))} ${k > kcal ? "más" : "menos"} que el objetivo.` : `Tus macros suman ${fmtN(k)} kcal.`; }
@@ -304,6 +308,11 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-a]"); if (!b || b.tagName === "SELECT" || b.closest(".modal")) return;
   const a = b.dataset.a, A = S.active, i = +b.dataset.i;
   switch (a) {
+    case "repeatS": {
+      const src = S.sessions.find(x => x.id === b.dataset.id); if (!src) break;
+      S.active = { id: uid(), date: today(), name: src.name, ex: src.ex.map(e => ({ name: e.name, sets: e.sets.map(x => ({ kg: x.kg, reps: x.reps })) })), isNew: true };
+      save(); render(); scrollTo(0, 0); break;
+    }
     case "newS": S.active = { id: uid(), date: today(), name: "", ex: [], isNew: true }; save(); render(); scrollTo(0, 0); break;
     case "editS": S.active = { ...JSON.parse(JSON.stringify(S.sessions.find(x => x.id === b.dataset.id))), isNew: false }; save(); render(); scrollTo(0, 0); break;
     case "pickEx": exPicker(); break;

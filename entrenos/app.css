@@ -153,3 +153,7 @@ svg.chart .gl{stroke:var(--sep);stroke-dasharray:3 4}
 
 #toast{position:fixed;left:50%;top:calc(var(--st) + 12px);transform:translate(-50%,-20px);background:rgba(44,44,46,.95);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;font-weight:500;opacity:0;transition:.3s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:60;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.del-b.acc{color:var(--acc)}
+.del-b+.del-b{margin-top:12px}
+.rep-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:rgba(200,245,80,.14);color:var(--acc);flex:none}
+.rep-ic svg{width:18px;height:18px}
