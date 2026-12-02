@@ -67,8 +67,9 @@ body.editing main{padding-top:0}
 
 /* editor de entreno */
 .title-in{display:block;width:100%;font-size:30px;font-weight:700;padding:14px 4px 4px;letter-spacing:.005em}
-.date-pill{position:relative;display:inline-flex;align-items:center;margin:4px 4px 8px;color:var(--t2);font-size:15px}
-.date-pill input{position:absolute;inset:0;opacity:0;width:100%}
+.date-pill{position:relative;display:inline-flex;align-items:center;max-width:100%;overflow:hidden;margin:4px 4px 8px;color:var(--t2);font-size:15px}
+.date-pill input{position:absolute;top:0;left:0;width:100%;height:100%;min-width:0;max-width:100%;opacity:0;font-size:16px}
+main{overflow-x:hidden}
 .ex{margin-top:16px}
 .ex-h{display:flex;align-items:flex-start;gap:8px;padding:14px 8px 6px 16px}
 .ex-h .c-t{font-weight:600}

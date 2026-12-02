@@ -358,4 +358,8 @@ document.addEventListener("change", async e => {
 document.addEventListener("focusin", e => { if (e.target.matches(".sets input, .fld input")) setTimeout(() => e.target.select && e.target.select(), 0); });
 window.addEventListener("hashchange", route);
 route();
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+}
