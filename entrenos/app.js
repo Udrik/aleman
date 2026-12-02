@@ -29,7 +29,7 @@ function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add
 const mondayOf = k => { const d = parseD(k); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return dkey(d); };
 
 /* ---------- navegación ---------- */
-let tab = "entreno", day = today(), timerI = null;
+let tab = "entreno", day = today();
 function route() {
   tab = (location.hash.slice(1) || "entreno").split("/")[0];
   if (!["entreno", "comida", "progreso", "ajustes"].includes(tab)) tab = "entreno";
@@ -37,19 +37,11 @@ function route() {
   render();
 }
 function render() {
-  clearInterval(timerI);
   const v = $("#view");
   if (tab === "entreno") v.innerHTML = S.active ? vEditor() : vEntrenos();
   if (tab === "comida") v.innerHTML = vComida();
   if (tab === "progreso") v.innerHTML = vProgreso();
   if (tab === "ajustes") v.innerHTML = vAjustes();
-  header();
-  if (tab === "entreno" && S.active && S.active.startedAt) timerI = setInterval(tick, 1000);
-}
-function header() {
-  const t = dayTotals(today()), T = S.targets;
-  const wk = sessionsInWeek(mondayOf(today()));
-  $("#top").innerHTML = `<h1>Entrenos y macros</h1><div class="sub">Hoy: ${Math.round(t.kcal)} / ${T.kcal} kcal · ${Math.round(t.p)} g proteína · ${wk} entreno${wk === 1 ? "" : "s"} esta semana</div>`;
 }
 
 /* ---------- entrenos ---------- */
@@ -61,30 +53,20 @@ function lastSetsFor(name, excludeId) {
 }
 function vEntrenos() {
   const list = S.sessions.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  const names = [...new Set(list.map(s => s.name).filter(Boolean))].slice(0, 6);
-  return `<div class="card"><h2>Nuevo entreno</h2>
-    <div class="row"><button class="pri grow" data-a="newS">Empezar entreno</button></div>
-    ${names.length ? `<h3>Repetir</h3><div class="row">${names.map(n => `<button class="sm" data-a="repeat" data-n="${esc(n)}">↻ ${esc(n)}</button>`).join("")}</div>` : ""}
-  </div>
-  <div class="card"><h2>Historial <span class="mut">${list.length} entrenos</span></h2>
-    ${list.length ? `<div class="list">${list.map(s => {
-      const sets = s.ex.reduce((a, e) => a + e.sets.length, 0);
-      const vol = s.ex.reduce((a, e) => a + e.sets.reduce((b, x) => b + num(x.kg) * num(x.reps), 0), 0);
-      return `<div class="it"><div class="grow"><b>${esc(s.name || "Entreno")}</b> <span class="mut">${fmtD(s.date)}</span><div class="mut">${s.ex.length} ejercicio${s.ex.length === 1 ? "" : "s"} · ${sets} serie${sets === 1 ? "" : "s"} · ${Math.round(vol).toLocaleString("es-ES")} kg${s.dur ? ` · ${s.dur} min` : ""}</div><div class="mut">${esc(s.ex.map(e => e.name).join(", "))}</div></div><button class="sm" data-a="editS" data-id="${s.id}">Editar</button></div>`;
-    }).join("")}</div>` : `<p class="mut">Aún no hay entrenos. Pulsa «Empezar entreno».</p>`}
-  </div>`;
+  return `<h1 class="title">Entrenos</h1>
+  <button class="pri big-btn" data-a="newS"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>Nuevo entreno</button>
+  ${list.length ? `<h3 class="sec">Historial</h3><div class="card list hist">${list.map(s => `<button class="it" data-a="editS" data-id="${s.id}"><span class="grow"><b>${esc(s.name || "Entreno")}</b><span class="mut">${fmtD(s.date)}</span></span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`).join("")}</div>` : `<p class="mut empty">Aún no hay entrenos.</p>`}`;
 }
 function newSession(copyFrom) {
   const ex = copyFrom ? copyFrom.ex.map(e => ({ name: e.name, sets: e.sets.map(x => ({ kg: x.kg, reps: x.reps })) })) : [];
-  S.active = { id: uid(), date: today(), name: copyFrom ? copyFrom.name : "", dur: 0, startedAt: Date.now(), ex, notes: "", isNew: true };
+  S.active = { id: uid(), date: today(), name: copyFrom ? copyFrom.name : "", ex, notes: "", isNew: true };
   save(); render();
 }
 function vEditor() {
   const a = S.active;
-  return `<div class="card"><h2><span>${a.isNew ? "Entreno en curso" : "Editar entreno"}</span>${a.startedAt ? `<span class="timer" id="tmr">${elapsed()}</span>` : ""}</h2>
+  return `<div class="card"><h2><span>${a.isNew ? "Nuevo entreno" : "Editar entreno"}</span></h2>
     <div class="g2"><label class="f">Nombre<input data-f="name" value="${esc(a.name)}" placeholder="Ej.: Pierna, Torso, Full body"></label>
     <label class="f">Fecha<input type="date" data-f="date" value="${a.date}"></label></div>
-    ${a.startedAt ? "" : `<label class="f">Duración (min)<input type="number" inputmode="numeric" data-f="dur" value="${a.dur || ""}"></label>`}
   </div>
   ${a.ex.map((e, i) => {
     const last = lastSetsFor(e.name, a.id);
@@ -99,11 +81,9 @@ function vEditor() {
     <datalist id="exList">${S.exercises.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
   </div>
   <div class="card"><label class="f">Notas<textarea data-f="notes" placeholder="Sensaciones, molestias, etc.">${esc(a.notes)}</textarea></label>
-    <div class="row"><button class="pri grow" data-a="finish">${a.startedAt ? "Terminar y guardar" : "Guardar"}</button><button data-a="cancelS">${a.isNew ? "Descartar" : "Cancelar"}</button>${a.isNew ? "" : `<button class="dan" data-a="delS">Borrar</button>`}</div>
+    <div class="row"><button class="pri grow" data-a="finish">Guardar</button><button data-a="cancelS">${a.isNew ? "Descartar" : "Cancelar"}</button>${a.isNew ? "" : `<button class="dan" data-a="delS">Borrar</button>`}</div>
   </div>`;
 }
-function elapsed() { const s = Math.floor((Date.now() - S.active.startedAt) / 1000); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; }
-function tick() { const t = $("#tmr"); if (t && S.active) t.textContent = elapsed(); }
 
 /* ---------- comida ---------- */
 function dayLog(k) { return S.log[k] || []; }
@@ -114,7 +94,7 @@ function meter(label, v, goal, unit) {
 }
 function vComida() {
   const t = dayTotals(day), T = S.targets, log = dayLog(day);
-  return `<div class="card"><div class="row"><button data-a="dayPrev">‹</button><b class="grow" style="text-align:center">${day === today() ? "Hoy · " : ""}${fmtD(day)}</b><button data-a="dayNext">›</button></div>
+  return `<h1 class="title">Comida</h1><div class="card"><div class="row"><button data-a="dayPrev">‹</button><b class="grow" style="text-align:center">${day === today() ? "Hoy · " : ""}${fmtD(day)}</b><button data-a="dayNext">›</button></div>
     ${meter("Calorías", t.kcal, T.kcal, "kcal")}${meter("Proteína", t.p, T.p, "g")}${meter("Hidratos", t.c, T.c, "g")}${meter("Grasas", t.f, T.f, "g")}
     <div class="mut">Quedan ${Math.round(T.kcal - t.kcal)} kcal · ${Math.round(T.p - t.p)} g de proteína</div>
   </div>
@@ -194,9 +174,9 @@ function lineChart(pts, unit) {
   const ys = pts.map(p => p.y), mn = Math.min(...ys), mx = Math.max(...ys), span = mx - mn || 1;
   const x = i => P + i * (W - P - 8) / (pts.length - 1), y = v => H - 18 - (v - mn) / span * (H - 36);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><text x="2" y="${y(mx) + 4}" fill="#94a3b8" font-size="10">${r1(mx)}</text><text x="2" y="${y(mn) + 4}" fill="#94a3b8" font-size="10">${r1(mn)}</text>
-    <path d="${path}" fill="none" stroke="#38bdf8" stroke-width="2"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="2.5" fill="#38bdf8"/>`).join("")}
-    <text x="${P}" y="${H - 3}" fill="#94a3b8" font-size="10">${fmtD(pts[0].d)}</text><text x="${W - 8}" y="${H - 3}" fill="#94a3b8" font-size="10" text-anchor="end">${fmtD(pts[pts.length - 1].d)}</text></svg><div class="mut">${unit}</div>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><text x="2" y="${y(mx) + 4}" fill="#8e8e93" font-size="10">${r1(mx)}</text><text x="2" y="${y(mn) + 4}" fill="#8e8e93" font-size="10">${r1(mn)}</text>
+    <path d="${path}" fill="none" stroke="#64d2ff" stroke-width="2"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="2.5" fill="#64d2ff"/>`).join("")}
+    <text x="${P}" y="${H - 3}" fill="#8e8e93" font-size="10">${fmtD(pts[0].d)}</text><text x="${W - 8}" y="${H - 3}" fill="#8e8e93" font-size="10" text-anchor="end">${fmtD(pts[pts.length - 1].d)}</text></svg><div class="mut">${unit}</div>`;
 }
 let progEx = null;
 function vProgreso() {
@@ -216,13 +196,13 @@ function vProgreso() {
   for (let i = 7; i >= 0; i--) { const m = addDays(mon, -7 * i); weeks.push({ m, n: sessionsInWeek(m) }); }
   const mxW = Math.max(3, ...weeks.map(w => w.n));
   const avg = (() => { const ks = []; for (let i = 1; i <= 7; i++) { const k = addDays(today(), -i); if (dayLog(k).length) ks.push(dayTotals(k)); } if (!ks.length) return null; const s = ks.reduce((a, t) => ({ kcal: a.kcal + t.kcal, p: a.p + t.p }), { kcal: 0, p: 0 }); return { n: ks.length, kcal: s.kcal / ks.length, p: s.p / ks.length }; })();
-  return `<div class="card"><h2>Peso corporal</h2>
+  return `<h1 class="title">Progreso</h1><div class="card"><h2>Peso corporal</h2>
     <div class="row"><input id="wKg" type="number" inputmode="decimal" step="0.1" placeholder="kg" class="grow"><input id="wD" type="date" value="${today()}" class="grow"><button class="pri" data-a="addW">Guardar</button></div>
     <div style="margin-top:10px">${lineChart(ws.map(w => ({ d: w.d, y: w.kg })), "kg")}</div>
     ${ws.length ? `<details><summary class="mut">Registros (${ws.length})</summary><div class="list">${ws.slice().reverse().map(w => `<div class="it"><span class="grow">${fmtD(w.d)}</span><b>${w.kg} kg</b><button class="sm dan" data-a="delW" data-d="${w.d}">✕</button></div>`).join("")}</div></details>` : ""}
   </div>
   <div class="card"><h2>Entrenos por semana</h2>
-    <svg class="chart" viewBox="0 0 320 120">${weeks.map((w, i) => { const h = w.n / mxW * 80, x = 8 + i * 39; return `<rect x="${x}" y="${96 - h}" width="28" height="${h}" rx="4" fill="${i === 7 ? "#22c55e" : "#38bdf8"}"/><text x="${x + 14}" y="${92 - h}" fill="#e5e7eb" font-size="11" text-anchor="middle">${w.n}</text><text x="${x + 14}" y="112" fill="#94a3b8" font-size="9" text-anchor="middle">${parseD(w.m).getDate()}/${parseD(w.m).getMonth() + 1}</text>`; }).join("")}</svg>
+    <svg class="chart" viewBox="0 0 320 120">${weeks.map((w, i) => { const h = w.n / mxW * 80, x = 8 + i * 39; return `<rect x="${x}" y="${96 - h}" width="28" height="${h}" rx="4" fill="${i === 7 ? "#c8f550" : "#64d2ff"}"/><text x="${x + 14}" y="${92 - h}" fill="#f5f5f7" font-size="11" text-anchor="middle">${w.n}</text><text x="${x + 14}" y="112" fill="#8e8e93" font-size="9" text-anchor="middle">${parseD(w.m).getDate()}/${parseD(w.m).getMonth() + 1}</text>`; }).join("")}</svg>
     <div class="mut">Semanas de lunes a domingo. La verde es la actual.</div>
   </div>
   <div class="card"><h2>Fuerza por ejercicio</h2>
@@ -238,7 +218,7 @@ function vProgreso() {
 /* ---------- ajustes ---------- */
 function vAjustes() {
   const T = S.targets;
-  return `<div class="card"><h2>Objetivos diarios</h2>
+  return `<h1 class="title">Ajustes</h1><div class="card"><h2>Objetivos diarios</h2>
     <div class="g2"><label class="f">Calorías (kcal)<input type="number" data-t="kcal" value="${T.kcal}"></label><label class="f">Proteína (g)<input type="number" data-t="p" value="${T.p}"></label>
     <label class="f">Hidratos (g)<input type="number" data-t="c" value="${T.c}"></label><label class="f">Grasas (g)<input type="number" data-t="f" value="${T.f}"></label></div>
     <div class="mut" id="tChk">${tCheck()}</div>
@@ -261,7 +241,7 @@ document.addEventListener("click", e => {
   switch (a) {
     case "newS": newSession(); break;
     case "repeat": newSession(S.sessions.filter(s => s.name === b.dataset.n).sort((x, y) => y.date.localeCompare(x.date))[0]); break;
-    case "editS": { const s = S.sessions.find(x => x.id === b.dataset.id); S.active = JSON.parse(JSON.stringify(s)); S.active.startedAt = null; S.active.isNew = false; save(); render(); scrollTo(0, 0); break; }
+    case "editS": { const s = S.sessions.find(x => x.id === b.dataset.id); S.active = JSON.parse(JSON.stringify(s)); S.active.isNew = false; save(); render(); scrollTo(0, 0); break; }
     case "addEx": {
       const n = $("#exName").value.trim(); if (!n) return;
       const known = S.exercises.find(x => x.toLowerCase() === n.toLowerCase()), name = known || n;
@@ -277,9 +257,8 @@ document.addEventListener("click", e => {
     case "finish": {
       A.ex.forEach(x => x.sets = x.sets.filter(s => num(s.reps) > 0)); A.ex = A.ex.filter(x => x.sets.length);
       if (!A.ex.length) return toast("Añade al menos una serie con repeticiones");
-      if (A.startedAt) A.dur = Math.max(1, Math.round((Date.now() - A.startedAt) / 60000));
       A.ex.forEach(x => x.sets.forEach(s => { s.kg = num(s.kg); s.reps = num(s.reps); }));
-      const { startedAt, isNew, ...s } = A;
+      const { isNew, dur, ...s } = A;
       const k = S.sessions.findIndex(x => x.id === s.id); if (k >= 0) S.sessions[k] = s; else S.sessions.push(s);
       S.active = null; save(); render(); toast("Entreno guardado"); break;
     }
@@ -304,9 +283,9 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => {
   const t = e.target;
-  if (t.dataset.f && S.active) { S.active[t.dataset.f] = t.dataset.f === "dur" ? num(t.value) : t.value; save(); }
+  if (t.dataset.f && S.active) { S.active[t.dataset.f] = t.value; save(); }
   if (t.dataset.set && S.active) { const [i, j, k] = t.dataset.set.split("."); S.active.ex[i].sets[j][k] = t.value; save(); }
-  if (t.dataset.t) { S.targets[t.dataset.t] = num(t.value); save(); $("#tChk").textContent = tCheck(); header(); }
+  if (t.dataset.t) { S.targets[t.dataset.t] = num(t.value); save(); $("#tChk").textContent = tCheck(); }
 });
 document.addEventListener("change", e => {
   const t = e.target;

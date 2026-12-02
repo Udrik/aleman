@@ -1,5 +1,5 @@
 /* Service worker: la app funciona sin conexión una vez instalada. */
-const CACHE = "entrenos-v1";
+const CACHE = "entrenos-v2";
 const FILES = ["./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
