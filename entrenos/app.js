@@ -1,7 +1,7 @@
 /* Entrenos y macros: registro de entrenamientos, comidas y peso. Datos en localStorage. */
 "use strict";
 const KEY = "entrenos-macros-v1";
-const VERSION = 6;
+const VERSION = 7;
 const MEALS = ["Desayuno", "Comida", "Merienda", "Cena"];
 const DEF_EX = ["Sentadilla", "Press de banca", "Peso muerto", "Press militar", "Dominadas", "Remo con barra", "Hip thrust", "Prensa", "Curl de bíceps", "Extensión de tríceps", "Elevaciones laterales", "Zancadas"];
 
@@ -115,13 +115,13 @@ function vEditor() {
 }
 function exPicker() {
   const m = openModal(`<div class="navbar"><button class="nb-l" data-x>Cancelar</button><span class="nb-t">Ejercicio</span><span class="nb-r"></span></div>
-    <div class="search">${I.search}<input id="exq" placeholder="Buscar o crear" autocomplete="off"></div><div class="group" id="exl"></div>`, { full: true });
+    <div class="search">${I.search}<input id="exq" placeholder="Buscar o crear" autocomplete="off"></div><div class="group" id="exl"></div><p class="foot">Mantén pulsado un ejercicio para borrarlo de la lista.</p>`, { full: true });
   const q = m.el.querySelector("#exq"), l = m.el.querySelector("#exl");
   const draw = () => {
     const s = q.value.trim(), lo = s.toLowerCase();
     const items = S.exercises.filter(n => n.toLowerCase().includes(lo)).sort((a, b) => a.localeCompare(b, "es"));
     const exact = S.exercises.some(n => n.toLowerCase() === lo);
-    l.innerHTML = (s && !exact ? `<button class="cell" data-n="${esc(s)}"><span class="grow c-t acc">Crear «${esc(s)}»</span></button>` : "") + items.map(n => `<button class="cell" data-n="${esc(n)}"><span class="grow c-t">${esc(n)}</span></button>`).join("");
+    l.innerHTML = (s && !exact ? `<button class="cell" data-n="${esc(s)}"><span class="grow c-t acc">Crear «${esc(s)}»</span></button>` : "") + items.map(n => `<button class="cell" data-n="${esc(n)}" data-lp="delExName"><span class="grow c-t">${esc(n)}</span></button>`).join("");
     l.hidden = !l.innerHTML;
   };
   draw(); q.addEventListener("input", draw); setTimeout(() => q.focus(), 300);
@@ -321,6 +321,12 @@ document.addEventListener("contextmenu", e => { const el = e.target.closest("[da
 const lpT_active = () => document.querySelector(".pressing") || lpFired;
 document.addEventListener("click", e => { if (Date.now() < lpUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
 async function longPress(el) {
+  if (el.dataset.lp === "delExName") {
+    const n = el.dataset.n;
+    if (await ask(`¿Borrar «${n}» de la lista de ejercicios? Los entrenos ya guardados no cambian.`, "Borrar ejercicio")) {
+      S.exercises = S.exercises.filter(x => x !== n); save(); el.remove();
+    }
+  }
   if (el.dataset.lp === "hideRep") {
     const src = S.sessions.find(x => x.id === el.dataset.id); if (!src) return;
     if (await ask(`«${src.name}» dejará de aparecer en Repetir entreno. Tus entrenos guardados no se borran.`, "Quitar de Repetir entreno")) {
